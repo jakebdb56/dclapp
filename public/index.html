@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Disney Cruise Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&family=Source+Serif+4:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="preconnect" href="https://unpkg.com" />
     <link
       rel="stylesheet"
@@ -21,24 +27,42 @@
       href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
       crossorigin=""
     />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.18.0/cdn/themes/light.css"
+    />
+    <link rel="stylesheet" href="/shoelace-theme.css" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <div class="app-shell">
       <header class="hero">
-        <div>
-          <p class="eyebrow">Disney Cruise</p>
-          <h1>Fleet Tracker</h1>
+        <div class="hero-inner">
+          <div class="hero-copy-block">
+            <p class="eyebrow">Disney Cruise Line</p>
+            <h1>Fleet Tracker</h1>
+            <p class="hero-copy">
+              Follow the fleet in real time — live AIS when available, estimated positions when not.
+            </p>
+          </div>
+          <div class="status-panel" aria-label="Data feed status">
+            <div class="status-chip">
+              <span class="status-chip-label">Feed status</span>
+              <strong id="feed-status">Loading</strong>
+            </div>
+            <div class="status-chip">
+              <span class="status-chip-label">Last update</span>
+              <strong id="feed-updated">Waiting</strong>
+            </div>
+          </div>
         </div>
-        <div class="status-panel">
-          <div class="status-row">
-            <span>Feed status</span>
-            <strong id="feed-status">Loading</strong>
-          </div>
-          <div class="status-row">
-            <span>Last update</span>
-            <strong id="feed-updated">Waiting</strong>
-          </div>
+        <div class="hero-wave" aria-hidden="true">
+          <svg viewBox="0 0 1440 64" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <path
+              fill="currentColor"
+              d="M0 32C240 64 480 0 720 24S1200 56 1440 20V64H0V32Z"
+            />
+          </svg>
         </div>
       </header>
 
@@ -51,34 +75,38 @@
             </div>
             <div class="map-actions">
               <div class="map-actions-primary">
-                <button class="map-action-button" type="button" data-region="bahamas">
+                <sl-button class="map-region-button" data-region="bahamas" variant="default" pill>
                   Bahamas
-                </button>
-                <button class="map-action-button" type="button" data-region="caribbean">
+                </sl-button>
+                <sl-button class="map-region-button" data-region="caribbean" variant="default" pill>
                   Caribbean
-                </button>
-                <button class="map-action-button" type="button" data-region="europe">
+                </sl-button>
+                <sl-button class="map-region-button" data-region="europe" variant="default" pill>
                   Europe
-                </button>
-                <button class="map-action-button" type="button" data-region="alaska">
+                </sl-button>
+                <sl-button class="map-region-button" data-region="alaska" variant="default" pill>
                   Alaska
-                </button>
-                <button class="map-action-button" type="button" data-region="parks">
+                </sl-button>
+                <sl-button
+                  class="map-region-button"
+                  data-region="parks"
+                  variant="default"
+                  pill
+                  aria-pressed="false"
+                >
                   Parks
-                </button>
-                <button id="view-all" class="map-action-button" type="button">
-                  View All
-                </button>
-                <button
+                </sl-button>
+                <sl-button id="view-all" variant="default" pill>View All</sl-button>
+                <sl-button
                   id="map-theme-toggle"
-                  class="map-action-button"
-                  type="button"
+                  variant="default"
+                  pill
                   aria-pressed="false"
                   aria-label="Use dark map"
                   title="Toggle dark map"
                 >
                   Night map
-                </button>
+                </sl-button>
                 <details id="map-layers" class="map-layers">
                   <summary class="map-action-button map-layers-trigger">Layers</summary>
                   <div class="map-layers-menu" role="group" aria-label="Map layers">
@@ -111,59 +139,72 @@
                 <details id="region-more" class="region-more">
                   <summary class="map-action-button region-more-trigger">More regions</summary>
                   <div class="region-more-menu" role="menu">
-                    <button class="map-action-button region-more-item" type="button" data-region="bermudaCanada" role="menuitem">
+                    <sl-button class="map-region-button region-more-item" data-region="bermudaCanada" variant="default" pill>
                       Bermuda & Canada
-                    </button>
-                    <button class="map-action-button region-more-item" type="button" data-region="mexicoPacific" role="menuitem">
+                    </sl-button>
+                    <sl-button class="map-region-button region-more-item" data-region="mexicoPacific" variant="default" pill>
                       Mexico
-                    </button>
-                    <button class="map-action-button region-more-item" type="button" data-region="panamaCanal" role="menuitem">
+                    </sl-button>
+                    <sl-button class="map-region-button region-more-item" data-region="panamaCanal" variant="default" pill>
                       Panama Canal
-                    </button>
-                    <button class="map-action-button region-more-item" type="button" data-region="transatlantic" role="menuitem">
+                    </sl-button>
+                    <sl-button class="map-region-button region-more-item" data-region="transatlantic" variant="default" pill>
                       Transatlantic
-                    </button>
-                    <button class="map-action-button region-more-item" type="button" data-region="pacificCoast" role="menuitem">
+                    </sl-button>
+                    <sl-button class="map-region-button region-more-item" data-region="pacificCoast" variant="default" pill>
                       Pacific Coast
-                    </button>
-                    <button class="map-action-button region-more-item" type="button" data-region="hawaii" role="menuitem">
+                    </sl-button>
+                    <sl-button class="map-region-button region-more-item" data-region="hawaii" variant="default" pill>
                       Hawai'i
-                    </button>
-                    <button class="map-action-button region-more-item" type="button" data-region="southPacific" role="menuitem">
+                    </sl-button>
+                    <sl-button class="map-region-button region-more-item" data-region="southPacific" variant="default" pill>
                       South Pacific
-                    </button>
-                    <button class="map-action-button region-more-item" type="button" data-region="australiaNewZealand" role="menuitem">
+                    </sl-button>
+                    <sl-button
+                      class="map-region-button region-more-item"
+                      data-region="australiaNewZealand"
+                      variant="default"
+                      pill
+                    >
                       Australia & New Zealand
-                    </button>
-                    <button class="map-action-button region-more-item" type="button" data-region="singapore" role="menuitem">
+                    </sl-button>
+                    <sl-button class="map-region-button region-more-item" data-region="singapore" variant="default" pill>
                       Singapore
-                    </button>
+                    </sl-button>
                   </div>
                 </details>
               </div>
-              <button id="fleet-toggle" class="drawer-toggle" type="button" aria-expanded="false" aria-controls="fleet-drawer">
+              <sl-button id="fleet-toggle" variant="primary" pill aria-expanded="false" aria-controls="fleet-drawer">
                 Show fleet
-              </button>
+              </sl-button>
             </div>
           </div>
-          <div id="map"></div>
-          <div id="sailing-overlay" class="sailing-overlay" hidden aria-live="polite"></div>
-          <aside id="fleet-drawer" class="fleet-drawer is-collapsed" aria-label="Disney Cruise Line fleet">
-            <div class="drawer-header">
-              <div>
-                <h2>Fleet</h2>
-                <p id="fleet-summary">Checking vessel pages every minute...</p>
+          <div class="map-stage">
+            <div id="map"></div>
+            <div id="sailing-overlay" class="sailing-overlay" hidden aria-live="polite"></div>
+            <sl-drawer
+              id="fleet-drawer"
+              class="fleet-drawer"
+              label="Fleet"
+              placement="start"
+              contained
+              style="--size: min(390px, calc(100% - 1.5rem))"
+            >
+              <p id="fleet-summary" class="fleet-summary">Checking vessel pages every minute...</p>
+              <div class="fleet-legend" aria-label="Map legend">
+                <ul class="fleet-legend-ships" id="fleet-legend-ships" aria-label="Ship marker colors"></ul>
+                <div class="fleet-legend-status">
+                  <span class="fleet-legend-item"
+                    ><span class="legend-swatch legend-swatch-live" aria-hidden="true"></span> Live AIS</span
+                  >
+                  <span class="fleet-legend-item"
+                    ><span class="legend-swatch legend-swatch-estimated" aria-hidden="true"></span> Estimated</span
+                  >
+                </div>
               </div>
-            </div>
-            <div class="fleet-legend" aria-label="Map legend">
-              <ul class="fleet-legend-ships" id="fleet-legend-ships" aria-label="Ship marker colors"></ul>
-              <div class="fleet-legend-status">
-                <span class="fleet-legend-item"><span class="legend-swatch legend-swatch-live" aria-hidden="true"></span> Live AIS</span>
-                <span class="fleet-legend-item"><span class="legend-swatch legend-swatch-estimated" aria-hidden="true"></span> Estimated</span>
-              </div>
-            </div>
-            <div id="ship-list" class="ship-list"></div>
-          </aside>
+              <div id="ship-list" class="ship-list"></div>
+            </sl-drawer>
+          </div>
         </section>
       </main>
 
@@ -174,34 +215,22 @@
             This is a fun, fan-made project and is not affiliated with, endorsed by, or operated by Disney Cruise Line or The Walt Disney Company.
           </span>
         </div>
-        <button
-          id="about-open"
-          class="about-button"
-          type="button"
-          aria-haspopup="dialog"
-          aria-controls="about-modal"
-        >
-          About
-        </button>
+        <sl-button id="about-open" variant="primary" pill>About</sl-button>
       </footer>
     </div>
 
-    <div id="about-modal" class="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
-      <button class="about-backdrop" type="button" aria-label="Close about panel" data-about-close></button>
-      <section class="about-panel">
-        <button class="about-close" type="button" aria-label="Close about panel" data-about-close>
-          Close
-        </button>
-        <p class="eyebrow">About this project</p>
-        <h2 id="about-title">Built for fun by Jake Brown</h2>
-        <p>
-          This tracker is simply a passion project by Jake Brown. It was made for fun, curiosity, and cruise-day daydreaming only.
-        </p>
-        <p>
-          It is not an official Disney website and is not affiliated with, endorsed by, or operated by Disney Cruise Line or The Walt Disney Company.
-        </p>
-      </section>
-    </div>
+    <sl-dialog id="about-dialog" label="About this project" class="about-dialog">
+      <p class="eyebrow about-eyebrow">Fan project</p>
+      <h2 id="about-title" class="about-title">Built for fun by Jake Brown</h2>
+      <p>
+        This tracker is simply a passion project by Jake Brown. It was made for fun, curiosity, and cruise-day
+        daydreaming only.
+      </p>
+      <p>
+        It is not an official Disney website and is not affiliated with, endorsed by, or operated by Disney Cruise Line
+        or The Walt Disney Company.
+      </p>
+    </sl-dialog>
 
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
@@ -212,7 +241,7 @@
       src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
       crossorigin=""
     ></script>
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="/app.js?v=shoelace-cdn-1"></script>
     <script>
       window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     </script>

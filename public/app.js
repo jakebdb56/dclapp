@@ -1,3 +1,11 @@
+import { shoelaceReady } from "./shoelace-setup.js";
+
+try {
+  await shoelaceReady;
+} catch (error) {
+  console.error("Shoelace failed to load; continuing with base UI.", error);
+}
+
 const shipList = document.querySelector("#ship-list");
 const fleetSummary = document.querySelector("#fleet-summary");
 const feedStatus = document.querySelector("#feed-status");
@@ -16,8 +24,7 @@ const regionButtons = Array.from(document.querySelectorAll("[data-region]"));
 const toggleButtons = Array.from(document.querySelectorAll(".toggle-button"));
 const panels = Array.from(document.querySelectorAll("[data-view]"));
 const aboutOpen = document.querySelector("#about-open");
-const aboutModal = document.querySelector("#about-modal");
-const aboutCloseButtons = Array.from(document.querySelectorAll("[data-about-close]"));
+const aboutDialog = document.querySelector("#about-dialog");
 const POLL_INTERVAL_MS = 60000;
 const COLD_START_RETRY_MS = 15000;
 const SNAPSHOT_STORAGE_KEY = "dcl-tracker-snapshot";
@@ -551,7 +558,6 @@ let hasFitMap = false;
 let currentSnapshot = null;
 let refreshTimer = null;
 let selectedShipMmsi = null;
-let aboutReturnFocus = null;
 let parksVisible = false;
 let suppressUrlSync = false;
 let pendingUrlShip = null;
@@ -577,10 +583,21 @@ toggleButtons.forEach((button) => {
   });
 });
 
+function setFleetDrawerOpen(isOpen) {
+  fleetDrawer.open = isOpen;
+  fleetToggle.textContent = isOpen ? "Hide fleet" : "Show fleet";
+  fleetToggle.setAttribute("aria-expanded", String(isOpen));
+}
+
 fleetToggle.addEventListener("click", () => {
-  const collapsed = fleetDrawer.classList.toggle("is-collapsed");
-  fleetToggle.textContent = collapsed ? "Show fleet" : "Hide fleet";
-  fleetToggle.setAttribute("aria-expanded", String(!collapsed));
+  setFleetDrawerOpen(!fleetDrawer.open);
+});
+
+fleetDrawer.addEventListener("sl-after-show", () => {
+  setTimeout(() => map.invalidateSize(), 180);
+});
+
+fleetDrawer.addEventListener("sl-after-hide", () => {
   setTimeout(() => map.invalidateSize(), 180);
 });
 
@@ -646,38 +663,8 @@ if (mapThemeToggle) {
   });
 }
 
-function openAboutModal() {
-  aboutReturnFocus = document.activeElement;
-  aboutModal.hidden = false;
-  document.body.classList.add("has-open-modal");
-  requestAnimationFrame(() => {
-    aboutModal.classList.add("is-open");
-    aboutModal.querySelector(".about-close").focus();
-  });
-}
-
-function closeAboutModal() {
-  aboutModal.classList.remove("is-open");
-  document.body.classList.remove("has-open-modal");
-  window.setTimeout(() => {
-    aboutModal.hidden = true;
-    if (aboutReturnFocus instanceof HTMLElement) {
-      aboutReturnFocus.focus();
-    }
-    aboutReturnFocus = null;
-  }, 220);
-}
-
-aboutOpen.addEventListener("click", openAboutModal);
-
-aboutCloseButtons.forEach((button) => {
-  button.addEventListener("click", closeAboutModal);
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !aboutModal.hidden) {
-    closeAboutModal();
-  }
+aboutOpen.addEventListener("click", () => {
+  aboutDialog.show();
 });
 
 function updateMapToolbarHeight() {
@@ -957,7 +944,7 @@ function clearActiveRegionButtons() {
     if (button.dataset.region === "parks") {
       return;
     }
-    button.classList.remove("is-active");
+    setRegionButtonActive(button, false);
   });
   if (regionMoreMenu) {
     regionMoreMenu.classList.remove("is-active");
@@ -970,7 +957,7 @@ function setActiveRegionButton(button) {
     return;
   }
 
-  button.classList.add("is-active");
+  setRegionButtonActive(button, true);
   if (regionMoreMenu?.contains(button)) {
     regionMoreMenu.classList.add("is-active");
   }
@@ -1213,6 +1200,29 @@ function plotStatusLabel(plotStatus) {
     return "Estimated";
   }
   return "Not plotted";
+}
+
+function plotBadgeVariant(plotStatus) {
+  if (plotStatus === "live") {
+    return "success";
+  }
+  if (plotStatus === "estimated") {
+    return "warning";
+  }
+  return "neutral";
+}
+
+function setRegionButtonActive(button, isActive) {
+  if (!(button instanceof HTMLElement)) {
+    return;
+  }
+
+  if (button.tagName === "SL-BUTTON") {
+    button.variant = isActive ? "primary" : "default";
+    return;
+  }
+
+  button.classList.toggle("is-active", isActive);
 }
 
 function shipFocusAriaLabel(ship) {
@@ -1780,7 +1790,7 @@ function renderFleet(ships) {
   renderFleetLegend(ships);
 
   if (!ships.length) {
-    shipList.innerHTML = `<div class="empty-state">No ships are configured.</div>`;
+    shipList.innerHTML = `<sl-alert variant="neutral" open>No ships are configured.</sl-alert>`;
     return;
   }
 
@@ -1803,7 +1813,7 @@ function renderFleet(ships) {
       const shipStyle = getShipStyle(ship);
 
       return `
-        <article
+        <sl-card
           class="${cardClasses.join(" ")}"
           data-ship-mmsi="${ship.mmsi}"
           ${interactiveAttrs}
@@ -1821,7 +1831,7 @@ function renderFleet(ships) {
                 <p class="ship-subline">${ship.className} • ${ship.homeRegion}</p>
               </div>
             </div>
-            <span class="ship-plot-badge ship-plot-badge-${plotStatus}">${plotStatusLabel(plotStatus)}</span>
+            <sl-badge variant="${plotBadgeVariant(plotStatus)}" pill>${plotStatusLabel(plotStatus)}</sl-badge>
           </div>
 
           <div class="ship-grid">
@@ -1851,7 +1861,7 @@ function renderFleet(ships) {
             Last Report: ${formatTime(ship.lastSeen)}
           </p>
           <p class="ship-card-action">${shipCardActionCopy(ship)}</p>
-        </article>
+        </sl-card>
       `;
     })
     .join("");
@@ -1881,9 +1891,7 @@ function focusShipOnMap(mmsi, { updateUrl = true } = {}) {
 
   setActiveView("map");
   if (window.matchMedia("(max-width: 700px)").matches) {
-    fleetDrawer.classList.add("is-collapsed");
-    fleetToggle.textContent = "Show fleet";
-    fleetToggle.setAttribute("aria-expanded", "false");
+    setFleetDrawerOpen(false);
   }
   map.flyTo([coordinate.latitude, coordinate.longitude], Math.max(map.getZoom(), 8), {
     duration: 0.8
@@ -2238,7 +2246,7 @@ function setDisneyParksVisible(isVisible, { updateUrl = true } = {}) {
   regionButtons
     .filter((button) => button.dataset.region === "parks")
     .forEach((button) => {
-      button.classList.toggle("is-active", parksVisible);
+      setRegionButtonActive(button, parksVisible);
       button.setAttribute("aria-pressed", String(parksVisible));
     });
 
@@ -2651,7 +2659,7 @@ async function refreshSnapshot() {
     await loadSnapshot();
   } catch (error) {
     feedStatus.textContent = "refresh failed";
-    shipList.innerHTML = `<div class="empty-state">Unable to load fleet data. ${error.message}</div>`;
+    shipList.innerHTML = `<sl-alert variant="danger" open>Unable to load fleet data. ${escapeHtml(error.message)}</sl-alert>`;
   } finally {
     scheduleNextRefresh();
   }
@@ -2669,7 +2677,7 @@ function scheduleNextRefresh() {
 }
 
 refreshSnapshot().catch((error) => {
-  shipList.innerHTML = `<div class="empty-state">Unable to load fleet data. ${error.message}</div>`;
+  shipList.innerHTML = `<sl-alert variant="danger" open>Unable to load fleet data. ${escapeHtml(error.message)}</sl-alert>`;
 });
 
 const cachedSnapshot = hydrateSnapshot();
