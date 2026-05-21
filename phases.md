@@ -1,6 +1,6 @@
 # Map experience improvement plan
 
-Phased roadmap for improving the Disney Cruise Fleet Tracker map. Phases 1–4 are implemented.
+Phased roadmap for improving the Disney Cruise Fleet Tracker map. Phases 1–5 are implemented.
 
 ---
 
@@ -70,16 +70,18 @@ Phased roadmap for improving the Disney Cruise Fleet Tracker map. Phases 1–4 a
 
 ---
 
-## Phase 5 — History, itinerary, and map themes
+## Phase 5 — History, itinerary, and map themes (done)
 
 **Goal:** Deeper “where has she been” and sailing context on the map.
 
 **Scope:**
 
-- Position trail (last N points per MMSI, memory or `localStorage`)
-- Sailing context on map: date range, link, optional itinerary port sequence from `activeSailing`
-- Optional map themes (e.g. Carto dark, night toggle)
-- Parks fit-bounds: explicit `L.latLngBounds` over all park points with sensible `maxZoom`
+- Position trail (last N points per MMSI, `localStorage`; Trails layer toggle)
+- Sailing context on map: date range, link, overlay when a ship is selected; departure/ending ports from `activeSailing` title when available
+- Map themes: Carto Voyager (light) and Dark Matter; Night map toggle, `localStorage`, `?theme=dark`
+- Parks fit-bounds: `L.latLngBounds` over all park points with `maxZoom: 4`
+
+**Files:** `public/app.js`, `public/index.html`, `public/styles.css`
 
 **Effort:** Large
 
@@ -93,7 +95,7 @@ Phased roadmap for improving the Disney Cruise Fleet Tracker map. Phases 1–4 a
 | 2 | Ship rotation, per-ship icons, region toolbar | Done |
 | 3 | Estimated routes, layer control, URL deep links | Done |
 | 4 | Marker animation, clustering, geodesic routes | Done |
-| 5 | Track history, sailing overlay, map themes | Planned |
+| 5 | Track history, sailing overlay, map themes | Done |
 
 ---
 

@@ -69,6 +69,16 @@
                 <button id="view-all" class="map-action-button" type="button">
                   View All
                 </button>
+                <button
+                  id="map-theme-toggle"
+                  class="map-action-button"
+                  type="button"
+                  aria-pressed="false"
+                  aria-label="Use dark map"
+                  title="Toggle dark map"
+                >
+                  Night map
+                </button>
                 <details id="map-layers" class="map-layers">
                   <summary class="map-action-button map-layers-trigger">Layers</summary>
                   <div class="map-layers-menu" role="group" aria-label="Map layers">
@@ -79,6 +89,10 @@
                     <label class="map-layer-option">
                       <input type="checkbox" data-layer="routes" checked />
                       Routes
+                    </label>
+                    <label class="map-layer-option">
+                      <input type="checkbox" data-layer="trails" checked />
+                      Trails
                     </label>
                     <label class="map-layer-option">
                       <input type="checkbox" data-layer="ports" checked />
@@ -133,6 +147,7 @@
             </div>
           </div>
           <div id="map"></div>
+          <div id="sailing-overlay" class="sailing-overlay" hidden aria-live="polite"></div>
           <aside id="fleet-drawer" class="fleet-drawer is-collapsed" aria-label="Disney Cruise Line fleet">
             <div class="drawer-header">
               <div>
