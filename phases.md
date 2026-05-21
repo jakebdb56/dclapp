@@ -1,6 +1,6 @@
 # Map experience improvement plan
 
-Phased roadmap for improving the Disney Cruise Fleet Tracker map. Phases 1–3 are implemented on branch `cursor/map-plot-status-phase-1`.
+Phased roadmap for improving the Disney Cruise Fleet Tracker map. Phases 1–4 are implemented.
 
 ---
 
@@ -53,7 +53,7 @@ Phased roadmap for improving the Disney Cruise Fleet Tracker map. Phases 1–3 a
 
 ---
 
-## Phase 4 — Motion, clustering, and route realism
+## Phase 4 — Motion, clustering, and route realism (done)
 
 **Goal:** Smoother updates and more believable sea paths.
 
@@ -63,6 +63,8 @@ Phased roadmap for improving the Disney Cruise Fleet Tracker map. Phases 1–3 a
 - `leaflet.markercluster` at low zoom when ships overlap
 - Geodesic or smoothed polylines; staged path to precomputed or cached maritime routes
 - Scale or hide water-wave decor at low zoom
+
+**Files:** `public/app.js`, `public/index.html`, `public/styles.css`
 
 **Effort:** Medium–large
 
@@ -90,7 +92,7 @@ Phased roadmap for improving the Disney Cruise Fleet Tracker map. Phases 1–3 a
 | 1 | Plot status, fleet/map parity, richer popups | Done |
 | 2 | Ship rotation, per-ship icons, region toolbar | Done |
 | 3 | Estimated routes, layer control, URL deep links | Done |
-| 4 | Marker animation, clustering, geodesic routes | Planned |
+| 4 | Marker animation, clustering, geodesic routes | Done |
 | 5 | Track history, sailing overlay, map themes | Planned |
 
 ---

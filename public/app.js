@@ -22,6 +22,12 @@ const SNAPSHOT_STORAGE_KEY = "dcl-tracker-snapshot";
 const SHIP_MARKER_SIZE = [48, 34];
 const PARK_MARKER_SIZE = [38, 46];
 const WATER_WAVE_MARKER_SIZE = [44, 26];
+const MARKER_SLIDE_MS = 900;
+const ROUTE_GEODESIC_SEGMENTS = 16;
+const ROUTE_GEODESIC_MIN_LEG_DEGREES = 0.12;
+const WATER_WAVE_MIN_ZOOM = 5;
+const WATER_WAVE_FULL_ZOOM = 7;
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 const DISNEY_SHIP_FLEET_ORDER = new Map([
   ["308516000", 1],
   ["308457000", 2],
@@ -481,7 +487,23 @@ L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r
     '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, &copy; <a href="https://carto.com/attributions">CARTO</a>'
 }).addTo(map);
 
-const shipMarkersLayer = L.layerGroup().addTo(map);
+const shipMarkersLayer = L.markerClusterGroup({
+  showCoverageOnHover: false,
+  spiderfyOnMaxZoom: true,
+  zoomToBoundsOnClick: true,
+  maxClusterRadius: 52,
+  disableClusteringAtZoom: 8,
+  iconCreateFunction(cluster) {
+    const count = cluster.getChildCount();
+    const sizeClass = count < 4 ? "ship-cluster-small" : count < 7 ? "ship-cluster-medium" : "ship-cluster-large";
+
+    return L.divIcon({
+      html: `<span class="ship-cluster-count">${count}</span>`,
+      className: `ship-cluster-marker ${sizeClass}`,
+      iconSize: L.point(42, 42)
+    });
+  }
+}).addTo(map);
 const routesLayer = L.layerGroup().addTo(map);
 const dclPortsLayer = L.layerGroup().addTo(map);
 const parksLayer = L.layerGroup();
@@ -494,6 +516,8 @@ const mapLayers = {
   waves: !window.matchMedia("(max-width: 700px)").matches
 };
 const markers = new Map();
+const markerSlideFrames = new Map();
+const waterWaveMarkers = [];
 const routeLines = new Map();
 const portMarkers = new Map();
 const dclPortMarkers = new Map();
@@ -777,6 +801,7 @@ function applyMapLayerVisibility() {
   toggleLayer(dclPortsLayer, mapLayers.ports);
   toggleLayer(parksLayer, mapLayers.parks && parksVisible);
   toggleLayer(waterWaveLayer, mapLayers.waves);
+  updateWaterWaveVisibility();
 }
 
 function applyMapUrlState({ fromPopState = false } = {}) {
@@ -1189,6 +1214,106 @@ function routeDistance(pointA, pointB) {
   return Math.hypot(latitudeDelta, longitudeDelta);
 }
 
+function prefersReducedMotion() {
+  return reducedMotionQuery.matches;
+}
+
+function cancelMarkerAnimation(mmsi) {
+  const frameId = markerSlideFrames.get(mmsi);
+  if (frameId != null) {
+    cancelAnimationFrame(frameId);
+    markerSlideFrames.delete(mmsi);
+  }
+}
+
+function animateMarkerTo(marker, targetLatLng, mmsi) {
+  const target = L.latLng(targetLatLng[0], targetLatLng[1]);
+  const current = marker.getLatLng();
+
+  if (
+    prefersReducedMotion() ||
+    (Math.abs(current.lat - target.lat) < 0.00001 && Math.abs(current.lng - target.lng) < 0.00001)
+  ) {
+    cancelMarkerAnimation(mmsi);
+    marker.setLatLng(target);
+    return;
+  }
+
+  cancelMarkerAnimation(mmsi);
+  const start = { lat: current.lat, lng: current.lng };
+  const startTime = performance.now();
+
+  const step = (now) => {
+    const progress = Math.min(1, (now - startTime) / MARKER_SLIDE_MS);
+    const eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+    const lat = start.lat + (target.lat - start.lat) * eased;
+    const lng = start.lng + (target.lng - start.lng) * eased;
+    marker.setLatLng([lat, lng]);
+
+    if (progress < 1) {
+      markerSlideFrames.set(mmsi, requestAnimationFrame(step));
+      return;
+    }
+
+    markerSlideFrames.delete(mmsi);
+  };
+
+  markerSlideFrames.set(mmsi, requestAnimationFrame(step));
+}
+
+function interpolateGreatCircle(pointA, pointB, segments = ROUTE_GEODESIC_SEGMENTS) {
+  const lat1 = (pointA[0] * Math.PI) / 180;
+  const lon1 = (pointA[1] * Math.PI) / 180;
+  const lat2 = (pointB[0] * Math.PI) / 180;
+  const lon2 = (pointB[1] * Math.PI) / 180;
+  const deltaLat = lat2 - lat1;
+  const deltaLon = lon2 - lon1;
+  const sinHalfChord =
+    Math.sin(deltaLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLon / 2) ** 2;
+
+  if (sinHalfChord < 1e-12) {
+    return [pointA, pointB];
+  }
+
+  const angularDistance = 2 * Math.asin(Math.sqrt(sinHalfChord));
+  const sinDistance = Math.sin(angularDistance);
+  const points = [];
+
+  for (let index = 0; index <= segments; index += 1) {
+    const fraction = index / segments;
+    const weightA = Math.sin((1 - fraction) * angularDistance) / sinDistance;
+    const weightB = Math.sin(fraction * angularDistance) / sinDistance;
+    const x =
+      weightA * Math.cos(lat1) * Math.cos(lon1) + weightB * Math.cos(lat2) * Math.cos(lon2);
+    const y =
+      weightA * Math.cos(lat1) * Math.sin(lon1) + weightB * Math.cos(lat2) * Math.sin(lon2);
+    const z = weightA * Math.sin(lat1) + weightB * Math.sin(lat2);
+    points.push([(Math.atan2(z, Math.hypot(x, y)) * 180) / Math.PI, (Math.atan2(y, x) * 180) / Math.PI]);
+  }
+
+  return points;
+}
+
+function smoothRoutePoints(points) {
+  if (points.length < 2) {
+    return points;
+  }
+
+  const smooth = [];
+
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index];
+    const end = points[index + 1];
+    const leg =
+      routeDistance(start, end) < ROUTE_GEODESIC_MIN_LEG_DEGREES
+        ? [start, end]
+        : interpolateGreatCircle(start, end);
+    smooth.push(...(index === 0 ? leg : leg.slice(1)));
+  }
+
+  return smooth;
+}
+
 function buildSeaRoute(ship, destinationCoordinate) {
   const start = [ship.latitude, ship.longitude];
   const waypoints = getSeaRouteWaypoints(ship.destination);
@@ -1483,14 +1608,36 @@ function waterWaveIcon(index) {
   });
 }
 
+function getWaterWaveOpacity(zoom = map.getZoom()) {
+  if (zoom < WATER_WAVE_MIN_ZOOM) {
+    return 0;
+  }
+
+  if (zoom >= WATER_WAVE_FULL_ZOOM) {
+    return 1;
+  }
+
+  return (zoom - WATER_WAVE_MIN_ZOOM) / (WATER_WAVE_FULL_ZOOM - WATER_WAVE_MIN_ZOOM);
+}
+
+function updateWaterWaveVisibility() {
+  const opacity = mapLayers.waves ? getWaterWaveOpacity() : 0;
+
+  waterWaveMarkers.forEach((marker) => {
+    marker.setOpacity(opacity);
+  });
+}
+
 function renderWaterWaves() {
   WATER_WAVE_POINTS.forEach((point, index) => {
-    L.marker(point, {
+    const marker = L.marker(point, {
       icon: waterWaveIcon(index),
       interactive: false,
       keyboard: false,
-      pane: "waterDecorPane"
+      pane: "waterDecorPane",
+      opacity: getWaterWaveOpacity()
     }).addTo(waterWaveLayer);
+    waterWaveMarkers.push(marker);
   });
 }
 
@@ -1709,6 +1856,7 @@ function syncMap(ships) {
     if (!markerCoordinate) {
       const existing = markers.get(id);
       if (existing) {
+        cancelMarkerAnimation(id);
         shipMarkersLayer.removeLayer(existing);
         markers.delete(id);
       }
@@ -1734,7 +1882,7 @@ function syncMap(ships) {
         updateMapUrl({ ship: id, region: null });
       });
     } else {
-      marker.setLatLng([markerCoordinate.latitude, markerCoordinate.longitude]);
+      animateMarkerTo(marker, [markerCoordinate.latitude, markerCoordinate.longitude], id);
       marker.setIcon(shipMarkerIcon(plotStatus));
       if (marker.getPopup()) {
         marker.setPopupContent(popupMarkup(ship));
@@ -1764,6 +1912,7 @@ function syncMap(ships) {
 
   for (const [id, marker] of markers) {
     if (!liveMarkerIds.has(id)) {
+      cancelMarkerAnimation(id);
       shipMarkersLayer.removeLayer(marker);
       markers.delete(id);
       removeShipRoute(id);
@@ -1822,10 +1971,11 @@ function syncShipRoute(ship, options = {}) {
   }
 
   const start = [routeShip.latitude, routeShip.longitude];
-  const routePoints =
+  const routePoints = smoothRoutePoints(
     routeDistance(start, destinationCoordinate) < 0.08
       ? [start, destinationCoordinate]
-      : buildSeaRoute(routeShip, destinationCoordinate);
+      : buildSeaRoute(routeShip, destinationCoordinate)
+  );
 
   const lineStyle = isEstimatedHint
     ? {
@@ -1834,7 +1984,8 @@ function syncShipRoute(ship, options = {}) {
         weight: 2,
         opacity: 0.4,
         dashArray: "4 10",
-        lineCap: "round"
+        lineCap: "round",
+        smoothFactor: 1
       }
     : {
         className: "ship-route-line ship-route-line-live",
@@ -1842,7 +1993,8 @@ function syncShipRoute(ship, options = {}) {
         weight: 2.25,
         opacity: 0.62,
         dashArray: "3 9",
-        lineCap: "round"
+        lineCap: "round",
+        smoothFactor: 1
       };
 
   const portStyle = isEstimatedHint
@@ -2097,6 +2249,24 @@ if (cachedSnapshot) {
   currentSnapshot = cachedSnapshot;
   render(cachedSnapshot);
 }
+
+map.on("zoomend", updateWaterWaveVisibility);
+reducedMotionQuery.addEventListener("change", () => {
+  markerSlideFrames.forEach((frameId, mmsi) => {
+    cancelAnimationFrame(frameId);
+    const marker = markers.get(mmsi);
+    if (!marker) {
+      return;
+    }
+
+    const ship = currentSnapshot?.ships?.find((item) => shipKey(item) === mmsi);
+    const coordinate = getShipMarkerCoordinate(ship);
+    if (coordinate) {
+      marker.setLatLng([coordinate.latitude, coordinate.longitude]);
+    }
+  });
+  markerSlideFrames.clear();
+});
 
 renderWaterWaves();
 applyMapLayerVisibility();

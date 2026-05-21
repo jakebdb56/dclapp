@@ -581,6 +581,30 @@ body.has-open-modal {
   filter: saturate(0.92) contrast(0.94) brightness(1.06);
 }
 
+.ship-cluster-marker {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid rgba(18, 61, 115, 0.28);
+  border-radius: 999px;
+  box-shadow: 0 8px 18px rgba(3, 17, 38, 0.16);
+  color: #123d73;
+  font: 700 0.82rem/1 "Segoe UI", system-ui, sans-serif;
+}
+
+.ship-cluster-count {
+  display: block;
+}
+
+.ship-cluster-medium {
+  border-color: rgba(47, 111, 157, 0.42);
+}
+
+.ship-cluster-large {
+  border-color: rgba(166, 105, 16, 0.45);
+  color: #7a4d08;
+}
+
 .water-wave-shell {
   background: transparent;
   border: 0;
