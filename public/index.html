@@ -31,8 +31,45 @@
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.18.0/cdn/themes/light.css"
     />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.18.0/cdn/themes/dark.css"
+    />
     <link rel="stylesheet" href="/shoelace-theme.css" />
     <link rel="stylesheet" href="/styles.css" />
+    <script>
+      (function () {
+        var schemeKey = "dcl-tracker-color-scheme";
+        var legacyMapKey = "dcl-tracker-map-theme";
+        var scheme = "light";
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var urlTheme = params.get("theme");
+          if (urlTheme === "light" || urlTheme === "dark") {
+            scheme = urlTheme;
+          } else {
+            var stored = localStorage.getItem(schemeKey);
+            if (stored === "light" || stored === "dark") {
+              scheme = stored;
+            } else {
+              var legacy = localStorage.getItem(legacyMapKey);
+              if (legacy === "light" || legacy === "dark") {
+                scheme = legacy;
+              } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+                scheme = "dark";
+              }
+            }
+          }
+        } catch (error) {
+          // Ignore storage errors.
+        }
+        document.documentElement.dataset.colorScheme = scheme;
+        document.documentElement.dataset.mapTheme = scheme;
+        if (scheme === "dark") {
+          document.documentElement.classList.add("sl-theme-dark");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div class="app-shell">
@@ -46,7 +83,19 @@
               Follow the fleet in real time — live AIS when available, estimated positions when not.
             </p>
           </div>
-          <div class="status-panel" aria-label="Data feed status">
+          <div class="hero-controls">
+            <sl-button
+              id="color-scheme-toggle"
+              class="color-scheme-toggle"
+              variant="default"
+              pill
+              aria-pressed="false"
+              aria-label="Switch to dark mode"
+              title="Toggle light and dark mode"
+            >
+              Dark mode
+            </sl-button>
+            <div class="status-panel" aria-label="Data feed status">
             <div class="status-chip">
               <span class="status-chip-label">Feed status</span>
               <strong id="feed-status">Loading</strong>
@@ -54,6 +103,7 @@
             <div class="status-chip">
               <span class="status-chip-label">Last update</span>
               <strong id="feed-updated">Waiting</strong>
+            </div>
             </div>
           </div>
         </div>
@@ -98,16 +148,6 @@
                   Parks
                 </sl-button>
                 <sl-button id="view-all" variant="default" pill>View All</sl-button>
-                <sl-button
-                  id="map-theme-toggle"
-                  variant="default"
-                  pill
-                  aria-pressed="false"
-                  aria-label="Use dark map"
-                  title="Toggle dark map"
-                >
-                  Night map
-                </sl-button>
                 <details id="map-layers" class="map-layers">
                   <summary class="map-action-button map-layers-trigger">Layers</summary>
                   <div class="map-layers-menu" role="group" aria-label="Map layers">

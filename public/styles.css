@@ -1,8 +1,12 @@
 :root {
   --bg: #e8f2f8;
   --bg-deep: #0a2d4a;
+  --bg-gradient-top: #b8d9eb;
+  --bg-gradient-mid: #d4e8f4;
+  --bg-gradient-bottom: #f4f8fb;
   --panel: #ffffff;
   --panel-strong: #ffffff;
+  --panel-muted: rgba(18, 61, 115, 0.06);
   --text: #253b56;
   --muted: #5c7086;
   --accent: #1a4d7a;
@@ -11,6 +15,20 @@
   --cta: #0b8ea8;
   --cta-hover: #087892;
   --line: rgba(37, 59, 86, 0.12);
+  --menu-border: rgba(16, 35, 63, 0.14);
+  --menu-bg: rgba(255, 255, 255, 0.98);
+  --menu-shadow: 0 16px 40px rgba(3, 17, 38, 0.2);
+  --surface-soft: #f7fafc;
+  --surface-hover: #ffffff;
+  --disclaimer-strong: #7b251f;
+  --hero-eyebrow: #f0d78a;
+  --status-chip-bg: rgba(255, 255, 255, 0.94);
+  --status-chip-border: rgba(255, 255, 255, 0.65);
+  --status-chip-shadow: 0 6px 18px rgba(8, 40, 64, 0.14);
+  --map-surface: #cfe7ef;
+  --overlay-bg: rgba(255, 255, 255, 0.96);
+  --cluster-bg: rgba(255, 255, 255, 0.94);
+  --cluster-text: #123d73;
   --good: #1f7d56;
   --warn: #a66910;
   --bad: #a53434;
@@ -23,6 +41,43 @@
   --hero-wave-height: clamp(2.5rem, 5vw, 3.5rem);
   --font-sans: "Source Sans 3", "Avenir Next", "Segoe UI", sans-serif;
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  color-scheme: light;
+}
+
+:root[data-color-scheme="dark"] {
+  --bg: #0c1828;
+  --bg-deep: #061018;
+  --bg-gradient-top: #14324a;
+  --bg-gradient-mid: #0f2236;
+  --bg-gradient-bottom: #0c1828;
+  --panel: #152536;
+  --panel-strong: #1b2f44;
+  --panel-muted: rgba(148, 188, 220, 0.08);
+  --text: #d8e8f4;
+  --muted: #8fa8be;
+  --accent: #7ec4e0;
+  --accent-2: #e0c56a;
+  --accent-3: #a8d4ec;
+  --cta: #2ebad2;
+  --cta-hover: #5ac9dd;
+  --line: rgba(168, 196, 220, 0.14);
+  --menu-border: rgba(168, 196, 220, 0.18);
+  --menu-bg: rgba(21, 37, 54, 0.98);
+  --menu-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+  --surface-soft: #1a2d42;
+  --surface-hover: #223a54;
+  --disclaimer-strong: #f0a8a0;
+  --hero-eyebrow: #f0d78a;
+  --status-chip-bg: rgba(12, 24, 40, 0.88);
+  --status-chip-border: rgba(168, 196, 220, 0.2);
+  --status-chip-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  --map-surface: #0a1a28;
+  --overlay-bg: rgba(21, 37, 54, 0.96);
+  --cluster-bg: rgba(21, 37, 54, 0.94);
+  --cluster-text: #d8e8f4;
+  --shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.28);
+  color-scheme: dark;
 }
 
 * {
@@ -35,8 +90,8 @@ body {
   font-family: var(--font-sans);
   color: var(--text);
   background:
-    radial-gradient(120% 80% at 50% -20%, #b8d9eb 0%, transparent 55%),
-    linear-gradient(180deg, #d4e8f4 0%, var(--bg) 38%, #f4f8fb 100%);
+    radial-gradient(120% 80% at 50% -20%, var(--bg-gradient-top) 0%, transparent 55%),
+    linear-gradient(180deg, var(--bg-gradient-mid) 0%, var(--bg) 38%, var(--bg-gradient-bottom) 100%);
   background-color: var(--bg);
 }
 
@@ -104,12 +159,36 @@ body {
   height: var(--hero-wave-height);
 }
 
+.hero-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.55rem;
+}
+
+.color-scheme-toggle::part(base) {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.color-scheme-toggle::part(base):hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+:root[data-color-scheme="dark"] .color-scheme-toggle::part(base) {
+  background: rgba(12, 24, 40, 0.55);
+  border-color: rgba(168, 196, 220, 0.28);
+  color: var(--text);
+}
+
 .eyebrow {
   margin: 0 0 0.35rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   font-size: 0.68rem;
-  color: #f0d78a;
+  color: var(--hero-eyebrow);
   font-weight: 800;
 }
 
@@ -158,9 +237,9 @@ body {
   min-width: 7.5rem;
   padding: 0.55rem 0.75rem;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 6px 18px rgba(8, 40, 64, 0.14);
+  background: var(--status-chip-bg);
+  border: 1px solid var(--status-chip-border);
+  box-shadow: var(--status-chip-shadow);
 }
 
 .status-chip-label {
@@ -185,7 +264,7 @@ body {
 .toggle-button {
   flex: 1;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--surface-soft);
   color: var(--text);
   padding: 0.9rem 1rem;
   border-radius: 8px;
@@ -228,7 +307,7 @@ body {
 }
 
 .site-disclaimer strong {
-  color: #7b251f;
+  color: var(--disclaimer-strong);
 }
 
 .about-eyebrow {
@@ -339,10 +418,10 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
   gap: 0.35rem;
   min-width: 10.5rem;
   padding: 0.55rem 0.65rem;
-  border: 1px solid rgba(16, 35, 63, 0.14);
+  border: 1px solid var(--menu-border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 16px 40px rgba(3, 17, 38, 0.2);
+  background: var(--menu-bg);
+  box-shadow: var(--menu-shadow);
 }
 
 .map-layer-option {
@@ -388,10 +467,10 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
   max-height: min(18rem, 50vh);
   overflow: auto;
   padding: 0.45rem;
-  border: 1px solid rgba(16, 35, 63, 0.14);
+  border: 1px solid var(--menu-border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 16px 40px rgba(3, 17, 38, 0.2);
+  background: var(--menu-bg);
+  box-shadow: var(--menu-shadow);
 }
 
 .region-more.is-active .region-more-trigger {
@@ -408,7 +487,7 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
 .map-action-button {
   flex: 0 0 auto;
   border: 1px solid rgba(26, 77, 122, 0.2);
-  background: #f7fafc;
+  background: var(--surface-soft);
   color: var(--accent);
   padding: 0.62rem 1rem;
   border-radius: var(--radius-pill);
@@ -424,7 +503,7 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
 
 .map-action-button:hover,
 .map-action-button:focus-visible {
-  background: #ffffff;
+  background: var(--surface-hover);
   border-color: rgba(11, 142, 168, 0.45);
   color: var(--cta-hover);
   box-shadow: 0 4px 14px rgba(11, 142, 168, 0.12);
@@ -497,7 +576,7 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
 
 .ship-name-link:hover,
 .ship-name-link:focus-visible {
-  color: #0b2b55;
+  color: var(--cta-hover);
 }
 
 .ship-subline {
@@ -513,7 +592,7 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
 .ship-metric {
   padding: 0.65rem;
   border-radius: 8px;
-  background: rgba(18, 61, 115, 0.06);
+  background: var(--panel-muted);
 }
 
 .ship-metric span {
@@ -553,7 +632,7 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
   overflow: hidden;
   border: 0;
   border-top: 1px solid var(--line);
-  background: #cfe7ef;
+  background: var(--map-surface);
 }
 
 #map .leaflet-tile-pane {
@@ -582,8 +661,8 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
   pointer-events: auto;
   padding: 0.85rem 0.95rem;
   border-radius: 8px;
-  border: 1px solid rgba(16, 35, 63, 0.14);
-  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--menu-border);
+  background: var(--overlay-bg);
   box-shadow: var(--shadow);
 }
 
@@ -627,11 +706,11 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
 .ship-cluster-marker {
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--cluster-bg);
   border: 2px solid rgba(18, 61, 115, 0.28);
   border-radius: 999px;
   box-shadow: 0 8px 18px rgba(3, 17, 38, 0.16);
-  color: #123d73;
+  color: var(--cluster-text);
   font: 700 0.82rem/1 "Segoe UI", system-ui, sans-serif;
 }
 
@@ -755,9 +834,9 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
   gap: 0.55rem;
   margin-bottom: 0.85rem;
   padding: 0.65rem 0.7rem;
-  border: 1px solid rgba(16, 35, 63, 0.1);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(18, 61, 115, 0.05);
+  background: var(--panel-muted);
 }
 
 .fleet-legend-ships {
@@ -1014,6 +1093,14 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
     flex-direction: column;
     align-items: stretch;
     gap: 0.85rem;
+  }
+
+  .hero-controls {
+    align-items: stretch;
+  }
+
+  .color-scheme-toggle {
+    width: 100%;
   }
 
   .status-panel {

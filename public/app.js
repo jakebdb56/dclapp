@@ -17,7 +17,7 @@ const mapToolbar = document.querySelector(".map-toolbar");
 const viewAllButton = document.querySelector("#view-all");
 const regionMoreMenu = document.querySelector("#region-more");
 const mapLayersMenu = document.querySelector("#map-layers");
-const mapThemeToggle = document.querySelector("#map-theme-toggle");
+const colorSchemeToggle = document.querySelector("#color-scheme-toggle");
 const sailingOverlay = document.querySelector("#sailing-overlay");
 const layerToggleInputs = Array.from(document.querySelectorAll("[data-layer]"));
 const regionButtons = Array.from(document.querySelectorAll("[data-region]"));
@@ -29,10 +29,11 @@ const POLL_INTERVAL_MS = 60000;
 const COLD_START_RETRY_MS = 15000;
 const SNAPSHOT_STORAGE_KEY = "dcl-tracker-snapshot";
 const TRAIL_STORAGE_KEY = "dcl-tracker-trails";
-const MAP_THEME_STORAGE_KEY = "dcl-tracker-map-theme";
+const COLOR_SCHEME_STORAGE_KEY = "dcl-tracker-color-scheme";
+const LEGACY_MAP_THEME_STORAGE_KEY = "dcl-tracker-map-theme";
+const VALID_COLOR_SCHEMES = new Set(["light", "dark"]);
 const TRAIL_MAX_POINTS = 48;
 const TRAIL_MIN_DISTANCE_DEGREES = 0.002;
-const VALID_URL_THEME_KEYS = new Set(["light", "dark"]);
 const MAP_TILE_THEMES = {
   light: {
     url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
@@ -653,13 +654,18 @@ window.addEventListener("popstate", () => {
 
 parseMapUrlOnLoad();
 positionTrails = loadPositionTrails();
-setMapTheme(readStoredMapTheme(), { updateUrl: false, persist: false });
+const initialUrlState = readMapUrlState();
+setColorScheme(initialUrlState.theme || readColorScheme(), {
+  updateUrl: false,
+  persist: !initialUrlState.theme
+});
 applyMapLayerVisibility();
 requestAnimationFrame(() => map.invalidateSize());
 
-if (mapThemeToggle) {
-  mapThemeToggle.addEventListener("click", () => {
-    setMapTheme(currentMapTheme === "dark" ? "light" : "dark");
+if (colorSchemeToggle) {
+  colorSchemeToggle.addEventListener("click", () => {
+    const nextScheme = readColorScheme() === "dark" ? "light" : "dark";
+    setColorScheme(nextScheme);
   });
 }
 
@@ -783,23 +789,81 @@ function savePositionTrails() {
   }
 }
 
-function readStoredMapTheme() {
-  const params = new URLSearchParams(window.location.search);
-  const urlTheme = params.get("theme");
-  if (urlTheme && VALID_URL_THEME_KEYS.has(urlTheme)) {
-    return urlTheme;
+function readColorScheme() {
+  const fromDom = document.documentElement.dataset.colorScheme;
+  if (fromDom && VALID_COLOR_SCHEMES.has(fromDom)) {
+    return fromDom;
   }
 
   try {
-    const stored = localStorage.getItem(MAP_THEME_STORAGE_KEY);
-    if (stored && VALID_URL_THEME_KEYS.has(stored)) {
+    const stored = localStorage.getItem(COLOR_SCHEME_STORAGE_KEY);
+    if (stored && VALID_COLOR_SCHEMES.has(stored)) {
       return stored;
+    }
+
+    const legacy = localStorage.getItem(LEGACY_MAP_THEME_STORAGE_KEY);
+    if (legacy && VALID_COLOR_SCHEMES.has(legacy)) {
+      return legacy;
     }
   } catch {
     // Ignore storage errors.
   }
 
-  return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function setColorScheme(scheme, { updateUrl = true, persist = true } = {}) {
+  const nextScheme = VALID_COLOR_SCHEMES.has(scheme) ? scheme : "light";
+  if (nextScheme === currentMapTheme && baseTileLayer) {
+    document.documentElement.dataset.colorScheme = nextScheme;
+    document.documentElement.dataset.mapTheme = nextScheme;
+    document.documentElement.classList.toggle("sl-theme-dark", nextScheme === "dark");
+    syncColorSchemeToggle();
+    return;
+  }
+
+  currentMapTheme = nextScheme;
+  document.documentElement.dataset.colorScheme = nextScheme;
+  document.documentElement.dataset.mapTheme = nextScheme;
+  document.documentElement.classList.toggle("sl-theme-dark", nextScheme === "dark");
+  syncColorSchemeToggle();
+
+  if (baseTileLayer) {
+    map.removeLayer(baseTileLayer);
+  }
+
+  baseTileLayer = L.tileLayer(MAP_TILE_THEMES[nextScheme].url, {
+    maxZoom: 20,
+    subdomains: "abcd",
+    attribution: tileAttribution
+  }).addTo(map);
+
+  if (persist) {
+    try {
+      localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, nextScheme);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  if (updateUrl && !suppressUrlSync) {
+    updateMapUrl({ theme: nextScheme }, { replace: true });
+  }
+}
+
+function syncColorSchemeToggle() {
+  if (!colorSchemeToggle) {
+    return;
+  }
+
+  const isDark = readColorScheme() === "dark";
+  colorSchemeToggle.textContent = isDark ? "Light mode" : "Dark mode";
+  colorSchemeToggle.setAttribute("aria-pressed", String(isDark));
+  colorSchemeToggle.setAttribute(
+    "aria-label",
+    isDark ? "Switch to light mode" : "Switch to dark mode"
+  );
+  colorSchemeToggle.title = isDark ? "Switch to light mode" : "Switch to dark mode";
 }
 
 function readMapUrlState() {
@@ -810,7 +874,7 @@ function readMapUrlState() {
   return {
     ship: ship && DISNEY_SHIP_STYLES.has(ship) ? ship : null,
     region: region && VALID_URL_REGION_KEYS.has(region) ? region : null,
-    theme: theme && VALID_URL_THEME_KEYS.has(theme) ? theme : null
+    theme: theme && VALID_COLOR_SCHEMES.has(theme) ? theme : null
   };
 }
 
@@ -910,7 +974,7 @@ function applyMapUrlState({ fromPopState = false } = {}) {
   pendingUrlRegion = null;
   suppressUrlSync = true;
 
-  setMapTheme(urlState.theme || readStoredMapTheme(), {
+  setColorScheme(urlState.theme || readColorScheme(), {
     updateUrl: false,
     persist: !urlState.theme
   });
@@ -1276,54 +1340,6 @@ function toLatLngBounds(bounds) {
   }
 
   return L.latLngBounds(bounds);
-}
-
-function setMapTheme(theme, { updateUrl = true, persist = true } = {}) {
-  const nextTheme = VALID_URL_THEME_KEYS.has(theme) ? theme : "light";
-  if (nextTheme === currentMapTheme && baseTileLayer) {
-    document.documentElement.dataset.mapTheme = nextTheme;
-    syncMapThemeToggle();
-    return;
-  }
-
-  currentMapTheme = nextTheme;
-  document.documentElement.dataset.mapTheme = nextTheme;
-
-  if (baseTileLayer) {
-    map.removeLayer(baseTileLayer);
-  }
-
-  baseTileLayer = L.tileLayer(MAP_TILE_THEMES[nextTheme].url, {
-    maxZoom: 20,
-    subdomains: "abcd",
-    attribution: tileAttribution
-  }).addTo(map);
-
-  syncMapThemeToggle();
-
-  if (persist) {
-    try {
-      localStorage.setItem(MAP_THEME_STORAGE_KEY, nextTheme);
-    } catch {
-      // Ignore storage errors.
-    }
-  }
-
-  if (updateUrl && !suppressUrlSync) {
-    updateMapUrl({ theme: nextTheme }, { replace: true });
-  }
-}
-
-function syncMapThemeToggle() {
-  if (!mapThemeToggle) {
-    return;
-  }
-
-  const isDark = currentMapTheme === "dark";
-  mapThemeToggle.textContent = isDark ? "Day map" : "Night map";
-  mapThemeToggle.setAttribute("aria-pressed", String(isDark));
-  mapThemeToggle.setAttribute("aria-label", isDark ? "Use day map" : "Use dark map");
-  mapThemeToggle.title = isDark ? "Switch to day map" : "Switch to night map";
 }
 
 function extractEndingPortFromTitle(title) {
