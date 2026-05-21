@@ -20,6 +20,7 @@
   --radius-md: 16px;
   --radius-pill: 999px;
   --map-toolbar-height: 4.25rem;
+  --hero-wave-height: clamp(2.5rem, 5vw, 3.5rem);
   --font-sans: "Source Sans 3", "Avenir Next", "Segoe UI", sans-serif;
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
 }
@@ -40,20 +41,31 @@ body {
 }
 
 .app-shell {
+  --shell-bleed: 0.125rem;
   width: min(1440px, calc(100% - 1.25rem));
   margin: 0 auto;
   padding: 0.35rem 0 1rem;
 }
 
+.content-stack {
+  margin-inline: calc(-1 * var(--shell-bleed));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: visible;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
 .hero {
   position: relative;
-  margin: 0 -0.125rem 0;
+  z-index: 2;
+  margin: 0;
   padding: 1.35rem 1.1rem 3.25rem;
   border: 0;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   background:
     linear-gradient(125deg, #0d4a6e 0%, #1a6b8f 42%, #3d8fad 100%);
-  box-shadow: var(--shadow-soft);
+  box-shadow: none;
   overflow: hidden;
 }
 
@@ -89,7 +101,7 @@ body {
 .hero-wave svg {
   display: block;
   width: 100%;
-  height: clamp(2.5rem, 5vw, 3.5rem);
+  height: var(--hero-wave-height);
 }
 
 .eyebrow {
@@ -188,7 +200,9 @@ body {
 }
 
 .layout {
-  margin-top: -0.35rem;
+  position: relative;
+  z-index: 1;
+  margin-top: -1px;
 }
 
 .site-disclaimer {
@@ -535,9 +549,10 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
 #map {
   width: 100%;
   min-height: calc(100vh - 168px);
-  border-radius: var(--radius-sm);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 0;
+  border-top: 1px solid var(--line);
   background: #cfe7ef;
 }
 
@@ -705,14 +720,27 @@ sl-dialog.about-dialog p:not(.about-eyebrow) {
 }
 
 .panel-map {
+  --panel-map-inset: 0.75rem;
   position: relative;
-  overflow: hidden;
-  padding: 0.75rem;
+  overflow: visible;
+  margin: 0;
+  padding: var(--panel-map-inset) var(--panel-map-inset) 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .map-stage {
   position: relative;
+  z-index: 0;
+  margin: 0 calc(-1 * var(--panel-map-inset));
   min-height: calc(100vh - 168px);
+  overflow: visible;
+}
+
+.map-stage sl-drawer.fleet-drawer {
+  position: relative;
+  z-index: 600;
 }
 
 .fleet-summary {

@@ -61,6 +61,7 @@ sl-dialog.about-dialog::part(title) {
 }
 
 sl-drawer.fleet-drawer::part(panel) {
+  z-index: 600;
   max-height: calc(100% - var(--map-toolbar-height) - 1.5rem);
   margin-top: calc(var(--map-toolbar-height) + 0.75rem);
   margin-left: 0.75rem;
