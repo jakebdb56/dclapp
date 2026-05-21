@@ -679,7 +679,8 @@ function getShipMarkerCoordinate(ship) {
     return {
       latitude: ship.latitude,
       longitude: ship.longitude,
-      isEstimated: false
+      plotStatus: "live",
+      estimateSource: null
     };
   }
 
@@ -688,7 +689,8 @@ function getShipMarkerCoordinate(ship) {
     return {
       latitude: lastPortCoordinate[0],
       longitude: lastPortCoordinate[1],
-      isEstimated: true
+      plotStatus: "estimated",
+      estimateSource: ship.lastPort || "Last port"
     };
   }
 
@@ -697,7 +699,8 @@ function getShipMarkerCoordinate(ship) {
     return {
       latitude: destinationCoordinate[0],
       longitude: destinationCoordinate[1],
-      isEstimated: true
+      plotStatus: "estimated",
+      estimateSource: ship.destination || "Next destination"
     };
   }
 
@@ -706,20 +709,121 @@ function getShipMarkerCoordinate(ship) {
     return {
       latitude: departurePortCoordinate[0],
       longitude: departurePortCoordinate[1],
-      isEstimated: true
+      plotStatus: "estimated",
+      estimateSource: ship.activeSailing?.departurePort || "Departure port"
     };
   }
 
-  const fallbackPortCoordinate = getDestinationCoordinate(DISNEY_SHIP_FALLBACK_PORTS.get(shipKey(ship)));
+  const fallbackPort = DISNEY_SHIP_FALLBACK_PORTS.get(shipKey(ship));
+  const fallbackPortCoordinate = getDestinationCoordinate(fallbackPort);
   if (fallbackPortCoordinate) {
     return {
       latitude: fallbackPortCoordinate[0],
       longitude: fallbackPortCoordinate[1],
-      isEstimated: true
+      plotStatus: "estimated",
+      estimateSource: fallbackPort || "Home port"
     };
   }
 
   return null;
+}
+
+function getPlotStatus(ship) {
+  return getShipMarkerCoordinate(ship)?.plotStatus ?? "none";
+}
+
+function countPlotStatuses(ships) {
+  const counts = { live: 0, estimated: 0, none: 0 };
+  ships.forEach((ship) => {
+    counts[getPlotStatus(ship)] += 1;
+  });
+  return counts;
+}
+
+function formatFleetPlotSummary(ships) {
+  const counts = countPlotStatuses(ships);
+  const plotted = counts.live + counts.estimated;
+
+  if (!ships.length) {
+    return "No ships configured";
+  }
+
+  if (!plotted) {
+    return `No ships plotted yet (${ships.length} in fleet)`;
+  }
+
+  const detail = [
+    counts.live ? `${counts.live} live` : null,
+    counts.estimated ? `${counts.estimated} estimated` : null
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const awaiting = counts.none ? ` • ${counts.none} awaiting position` : "";
+  return `${plotted} of ${ships.length} on map (${detail})${awaiting}`;
+}
+
+function formatShipPosition(ship) {
+  const coordinate = getShipMarkerCoordinate(ship);
+  const plotStatus = getPlotStatus(ship);
+
+  if (plotStatus === "live") {
+    return formatCoordinate(ship.latitude, ship.longitude);
+  }
+
+  if (plotStatus === "estimated" && coordinate) {
+    const coords = formatCoordinate(coordinate.latitude, coordinate.longitude);
+    return coordinate.estimateSource ? `${coords} (est. ${coordinate.estimateSource})` : coords;
+  }
+
+  return "Awaiting position";
+}
+
+function plotStatusLabel(plotStatus) {
+  if (plotStatus === "live") {
+    return "Live AIS";
+  }
+  if (plotStatus === "estimated") {
+    return "Estimated";
+  }
+  return "Not plotted";
+}
+
+function shipFocusAriaLabel(ship) {
+  const plotStatus = getPlotStatus(ship);
+  if (plotStatus === "live") {
+    return `Show live position for ${ship.name} on the map`;
+  }
+  if (plotStatus === "estimated") {
+    return `Show estimated position for ${ship.name} on the map`;
+  }
+  return `${ship.name} does not have a position to show on the map yet`;
+}
+
+function shipCardActionCopy(ship) {
+  const plotStatus = getPlotStatus(ship);
+  if (plotStatus === "live") {
+    return "Tap to zoom to live position";
+  }
+  if (plotStatus === "estimated") {
+    return "Tap to zoom to estimated position";
+  }
+  return "Waiting for a reported position";
+}
+
+function plotStatusBadgeMarkup(ship) {
+  const plotStatus = getPlotStatus(ship);
+  if (plotStatus === "none") {
+    return "";
+  }
+
+  const coordinate = getShipMarkerCoordinate(ship);
+  const detail =
+    plotStatus === "estimated" && coordinate?.estimateSource
+      ? ` • ${escapeHtml(coordinate.estimateSource)}`
+      : "";
+
+  return `<p class="popup-status popup-status-${plotStatus}">${plotStatusLabel(plotStatus)} position${detail}</p>`;
 }
 
 function formatSailingDateRange(departureDate, returnDate) {
@@ -856,8 +960,7 @@ function shipNameMarkup(ship) {
 }
 
 function renderFleet(ships) {
-  const shipsWithPosition = ships.filter((ship) => hasCoordinatePair(ship)).length;
-  fleetSummary.textContent = `${shipsWithPosition} of ${ships.length} ships currently plotted`;
+  fleetSummary.textContent = formatFleetPlotSummary(ships);
 
   if (!ships.length) {
     shipList.innerHTML = `<div class="empty-state">No ships are configured.</div>`;
@@ -866,31 +969,39 @@ function renderFleet(ships) {
 
   shipList.innerHTML = sortShipsByFleetAge(ships)
     .map((ship) => {
-      const hasPosition = hasCoordinatePair(ship);
-      const cardClasses = ["ship-card", hasPosition ? "has-position" : "no-position"];
+      const plotStatus = getPlotStatus(ship);
+      const cardClasses = ["ship-card", `plot-${plotStatus}`];
+      if (plotStatus !== "none") {
+        cardClasses.push("has-plot");
+      }
       if (selectedShipMmsi === shipKey(ship)) {
         cardClasses.push("is-selected");
       }
+
+      const interactiveAttrs =
+        plotStatus === "none"
+          ? 'aria-disabled="true"'
+          : 'tabindex="0" role="button"';
 
       return `
         <article
           class="${cardClasses.join(" ")}"
           data-ship-mmsi="${ship.mmsi}"
-          tabindex="0"
-          role="button"
-          aria-label="${hasPosition ? `Show ${ship.name} on the map` : `${ship.name} does not have a reported position yet`}"
+          ${interactiveAttrs}
+          aria-label="${shipFocusAriaLabel(ship)}"
         >
           <div class="ship-card-top">
             <div>
               <h3>${shipNameMarkup(ship)}</h3>
               <p class="ship-subline">${ship.className} • ${ship.homeRegion}</p>
             </div>
+            <span class="ship-plot-badge ship-plot-badge-${plotStatus}">${plotStatusLabel(plotStatus)}</span>
           </div>
 
           <div class="ship-grid">
             <div class="ship-metric">
-              <span>Current position</span>
-              <strong>${formatCoordinate(ship.latitude, ship.longitude)}</strong>
+              <span>Map position</span>
+              <strong>${formatShipPosition(ship)}</strong>
             </div>
             <div class="ship-metric">
               <span>Next destination</span>
@@ -913,7 +1024,7 @@ function renderFleet(ships) {
           <p class="ship-meta">
             Last Report: ${formatTime(ship.lastSeen)}
           </p>
-          <p class="ship-card-action">${hasPosition ? "Tap to zoom to ship" : "Waiting for a reported position"}</p>
+          <p class="ship-card-action">${shipCardActionCopy(ship)}</p>
         </article>
       `;
     })
@@ -934,7 +1045,8 @@ function focusShipOnMap(mmsi) {
     renderFleet(currentSnapshot.ships);
   }
 
-  if (!marker || !ship || !hasCoordinatePair(ship)) {
+  const coordinate = getShipMarkerCoordinate(ship);
+  if (!marker || !ship || !coordinate) {
     return;
   }
 
@@ -944,7 +1056,7 @@ function focusShipOnMap(mmsi) {
     fleetToggle.textContent = "Show fleet";
     fleetToggle.setAttribute("aria-expanded", "false");
   }
-  map.flyTo([ship.latitude, ship.longitude], Math.max(map.getZoom(), 8), {
+  map.flyTo([coordinate.latitude, coordinate.longitude], Math.max(map.getZoom(), 8), {
     duration: 0.8
   });
   marker.openPopup();
@@ -956,7 +1068,7 @@ shipList.addEventListener("click", (event) => {
   }
 
   const card = event.target.closest(".ship-card");
-  if (!card) {
+  if (!card || card.classList.contains("plot-none")) {
     return;
   }
 
@@ -973,7 +1085,7 @@ shipList.addEventListener("keydown", (event) => {
   }
 
   const card = event.target.closest(".ship-card");
-  if (!card) {
+  if (!card || card.classList.contains("plot-none")) {
     return;
   }
 
@@ -989,13 +1101,21 @@ function popupMarkup(ship) {
   const sailingLine = ship.activeSailing?.url
     ? `<a href="${escapeHtml(ship.activeSailing.url)}" target="_blank" rel="noreferrer">${sailingCode}</a>`
     : sailingCode;
+  const navigationStatus = ship.navigationStatus?.trim();
+  const navigationLine = navigationStatus
+    ? `<p class="popup-copy">Navigation: ${escapeHtml(navigationStatus)}</p>`
+    : "";
 
   return `
-    <div>
+    <div class="ship-popup">
       <strong>${shipNameMarkup(ship)}</strong>
+      ${plotStatusBadgeMarkup(ship)}
       <p class="popup-copy">Next stop: ${destinationMarkup(ship.destination)}</p>
       <p class="popup-copy">Sailing: ${sailingLine}</p>
-      <p class="popup-copy">Position: ${formatCoordinate(ship.latitude, ship.longitude)}</p>
+      <p class="popup-copy">Map position: ${formatShipPosition(ship)}</p>
+      <p class="popup-copy">Speed: ${formatSpeed(ship.speedKnots)}</p>
+      <p class="popup-copy">ETA: ${ship.eta ? formatTime(ship.eta) : "Not reported"}</p>
+      ${navigationLine}
       <p class="popup-copy">Updated: ${formatTime(ship.lastSeen)}</p>
       ${vesselFinderLink}
     </div>
@@ -1011,11 +1131,17 @@ function routePopupMarkup(ship) {
   `;
 }
 
-function shipMarkerIcon() {
+function shipMarkerIcon(plotStatus = "live") {
+  const statusBadge =
+    plotStatus === "estimated"
+      ? `<span class="ship-marker-badge" aria-hidden="true">Est</span>`
+      : "";
+
   return L.divIcon({
-    className: "ship-marker-shell",
+    className: `ship-marker-shell ship-marker-shell--${plotStatus}`,
     html: `
       <div class="ship-marker" aria-hidden="true">
+        ${statusBadge}
         <svg viewBox="0 0 64 44">
           <path class="ship-marker-shadow" d="M11 33.6c8.4 5.2 34.5 5.2 42.9 0 2.1 2.8 2 5.3-.3 7.5H14.1c-2.3-2.2-2.5-4.7-.1-7.5z" />
           <path class="ship-marker-hull" d="M4.9 25.7h45.6c4.7 0 8.5-1.9 11.3-5.7-.6 6-3.5 11-8.8 15.1H15.8C10.7 33.6 7.1 30.5 4.9 25.7z" />
@@ -1275,16 +1401,18 @@ function syncMap(ships) {
     }
 
     liveMarkerIds.add(id);
+    const plotStatus = markerCoordinate.plotStatus;
     let marker = markers.get(id);
     if (!marker) {
       marker = L.marker([markerCoordinate.latitude, markerCoordinate.longitude], {
-        icon: shipMarkerIcon()
+        icon: shipMarkerIcon(plotStatus)
       }).addTo(map);
 
       markers.set(id, marker);
       marker.bindPopup(popupMarkup(ship));
     } else {
       marker.setLatLng([markerCoordinate.latitude, markerCoordinate.longitude]);
+      marker.setIcon(shipMarkerIcon(plotStatus));
       if (marker.getPopup()) {
         marker.setPopupContent(popupMarkup(ship));
         marker.getPopup().update();
@@ -1293,11 +1421,12 @@ function syncMap(ships) {
       }
     }
 
-    marker.setOpacity(markerCoordinate.isEstimated ? 0.72 : 1);
+    marker.setOpacity(plotStatus === "estimated" ? 0.72 : 1);
+    marker.bindTooltip(`${ship.name} • ${plotStatusLabel(plotStatus)}`, { direction: "top" });
     if (marker.isPopupOpen()) {
       marker.openPopup();
     }
-    if (markerCoordinate.isEstimated) {
+    if (plotStatus === "estimated") {
       removeShipRoute(id);
     } else {
       syncShipRoute(ship);

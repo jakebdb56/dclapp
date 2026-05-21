@@ -360,8 +360,18 @@ body.has-open-modal {
   box-shadow: 0 0 0 3px rgba(18, 61, 115, 0.16);
 }
 
-.ship-card.no-position {
+.ship-card.plot-none {
   cursor: default;
+  opacity: 0.88;
+}
+
+.ship-card.plot-estimated {
+  border-style: dashed;
+  border-color: rgba(166, 105, 16, 0.42);
+}
+
+.ship-card.plot-live.has-plot {
+  border-color: rgba(31, 125, 86, 0.28);
 }
 
 .ship-card-top {
@@ -369,6 +379,32 @@ body.has-open-modal {
   justify-content: space-between;
   gap: 1rem;
   align-items: start;
+}
+
+.ship-plot-badge {
+  flex: 0 0 auto;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ship-plot-badge-live {
+  color: var(--good);
+  background: rgba(31, 125, 86, 0.12);
+}
+
+.ship-plot-badge-estimated {
+  color: var(--warn);
+  background: rgba(166, 105, 16, 0.14);
+}
+
+.ship-plot-badge-none {
+  color: var(--muted);
+  background: rgba(16, 35, 63, 0.08);
 }
 
 .ship-card h3,
@@ -429,7 +465,7 @@ body.has-open-modal {
   color: var(--accent);
 }
 
-.ship-card.no-position .ship-card-action {
+.ship-card.plot-none .ship-card-action {
   color: var(--muted);
 }
 
@@ -572,16 +608,53 @@ body.has-open-modal {
   font-weight: 800;
 }
 
+.ship-popup .popup-status {
+  margin: 0.35rem 0 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.popup-status-live {
+  color: var(--good);
+}
+
+.popup-status-estimated {
+  color: var(--warn);
+}
+
 .ship-marker-shell {
   background: transparent;
   border: 0;
 }
 
+.ship-marker-shell--estimated .ship-marker-hull {
+  stroke-dasharray: 4 3;
+}
+
 .ship-marker {
+  position: relative;
   width: 48px;
   height: 34px;
   transform: translateY(-2px);
   filter: drop-shadow(0 7px 9px rgba(3, 17, 38, 0.26));
+}
+
+.ship-marker-badge {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  z-index: 1;
+  padding: 0.1rem 0.3rem;
+  border-radius: 999px;
+  background: var(--warn);
+  color: #10233f;
+  font-size: 0.48rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px rgba(3, 17, 38, 0.2);
 }
 
 .ship-marker svg {
