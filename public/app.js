@@ -4,8 +4,12 @@ const feedStatus = document.querySelector("#feed-status");
 const feedUpdated = document.querySelector("#feed-updated");
 const fleetDrawer = document.querySelector("#fleet-drawer");
 const fleetToggle = document.querySelector("#fleet-toggle");
+const fleetLegendShips = document.querySelector("#fleet-legend-ships");
 const mapToolbar = document.querySelector(".map-toolbar");
 const viewAllButton = document.querySelector("#view-all");
+const regionMoreMenu = document.querySelector("#region-more");
+const mapLayersMenu = document.querySelector("#map-layers");
+const layerToggleInputs = Array.from(document.querySelectorAll("[data-layer]"));
 const regionButtons = Array.from(document.querySelectorAll("[data-region]"));
 const toggleButtons = Array.from(document.querySelectorAll(".toggle-button"));
 const panels = Array.from(document.querySelectorAll("[data-view]"));
@@ -48,6 +52,22 @@ const DISNEY_SHIP_FALLBACK_PORTS = new Map([
   ["311001540", "FORT LAUDERDALE"],
   ["311000934", "SINGAPORE"]
 ]);
+const DISNEY_SHIP_STYLES = new Map([
+  ["308516000", { code: "DM", hull: "#1a5f8f", keel: "#0b2b55", name: "Magic" }],
+  ["308457000", { code: "DW", hull: "#6b3fa0", keel: "#3e2568", name: "Wonder" }],
+  ["311042900", { code: "DD", hull: "#1f6b8c", keel: "#123d73", name: "Dream" }],
+  ["311058700", { code: "DF", hull: "#8c3d6d", keel: "#5c2448", name: "Fantasy" }],
+  ["311001098", { code: "WW", hull: "#2a6f4f", keel: "#174530", name: "Wish" }],
+  ["311001221", { code: "WT", hull: "#7b4b1f", keel: "#4f2f12", name: "Treasure" }],
+  ["311001540", { code: "WD", hull: "#3d5a9f", keel: "#243766", name: "Destiny" }],
+  ["311000934", { code: "DA", hull: "#b83232", keel: "#7b251f", name: "Adventure" }]
+]);
+const DEFAULT_SHIP_STYLE = {
+  code: "DC",
+  hull: "#123d73",
+  keel: "#0b2b55",
+  name: "Ship"
+};
 const REGION_BOUNDS = {
   bahamas: [
     [22, -80.5],
@@ -102,6 +122,7 @@ const REGION_BOUNDS = {
     [4, 107]
   ]
 };
+const VALID_URL_REGION_KEYS = new Set([...Object.keys(REGION_BOUNDS), "parks"]);
 const DISNEY_PARKS = [
   {
     id: "magic-kingdom",
@@ -460,7 +481,18 @@ L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r
     '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, &copy; <a href="https://carto.com/attributions">CARTO</a>'
 }).addTo(map);
 
-const waterWaveLayer = L.layerGroup().addTo(map);
+const shipMarkersLayer = L.layerGroup().addTo(map);
+const routesLayer = L.layerGroup().addTo(map);
+const dclPortsLayer = L.layerGroup().addTo(map);
+const parksLayer = L.layerGroup();
+const waterWaveLayer = L.layerGroup();
+const mapLayers = {
+  ships: true,
+  routes: true,
+  ports: true,
+  parks: false,
+  waves: !window.matchMedia("(max-width: 700px)").matches
+};
 const markers = new Map();
 const routeLines = new Map();
 const portMarkers = new Map();
@@ -472,6 +504,9 @@ let refreshTimer = null;
 let selectedShipMmsi = null;
 let aboutReturnFocus = null;
 let parksVisible = false;
+let suppressUrlSync = false;
+let pendingUrlShip = null;
+let pendingUrlRegion = null;
 
 function setActiveView(target) {
   toggleButtons.forEach((item) => {
@@ -501,6 +536,9 @@ fleetToggle.addEventListener("click", () => {
 });
 
 viewAllButton.addEventListener("click", () => {
+  clearActiveRegionButtons();
+  clearSelectedShip({ updateUrl: false });
+  updateMapUrl({ region: null, ship: null });
   fitAllShipsOnMap();
 });
 
@@ -510,14 +548,45 @@ regionButtons.forEach((button) => {
   }
 
   button.addEventListener("click", () => {
-    if (button.dataset.region === "parks") {
-      toggleDisneyParks();
-      return;
-    }
-
-    fitRegionOnMap(REGION_BOUNDS[button.dataset.region]);
+    handleRegionButtonClick(button);
   });
 });
+
+if (regionMoreMenu) {
+  regionMoreMenu.addEventListener("toggle", updateMapToolbarHeight);
+}
+
+if (mapLayersMenu) {
+  mapLayersMenu.addEventListener("toggle", updateMapToolbarHeight);
+}
+
+layerToggleInputs.forEach((input) => {
+  const layerKey = input.dataset.layer;
+  if (!layerKey || !(layerKey in mapLayers)) {
+    return;
+  }
+
+  input.checked = mapLayers[layerKey];
+  input.addEventListener("change", () => {
+    mapLayers[layerKey] = input.checked;
+    if (layerKey === "parks") {
+      setDisneyParksVisible(input.checked, { updateUrl: false });
+    } else {
+      applyMapLayerVisibility();
+      if (currentSnapshot) {
+        syncMap(currentSnapshot.ships);
+        syncPorts(currentSnapshot.ports);
+      }
+    }
+  });
+});
+
+window.addEventListener("popstate", () => {
+  applyMapUrlState({ fromPopState: true });
+});
+
+parseMapUrlOnLoad();
+applyMapLayerVisibility();
 
 function openAboutModal() {
   aboutReturnFocus = document.activeElement;
@@ -594,6 +663,220 @@ function formatSpeed(speedKnots) {
   }
 
   return `${speedKnots.toFixed(1)} kn`;
+}
+
+function getShipStyle(shipOrMmsi) {
+  return DISNEY_SHIP_STYLES.get(shipKey(shipOrMmsi)) ?? DEFAULT_SHIP_STYLE;
+}
+
+function normalizeHeading(value) {
+  const heading = Number(value);
+  if (!Number.isFinite(heading) || heading === 511) {
+    return null;
+  }
+
+  return ((heading % 360) + 360) % 360;
+}
+
+function getShipHeading(ship) {
+  return normalizeHeading(ship.heading) ?? normalizeHeading(ship.course) ?? null;
+}
+
+function formatHeading(ship) {
+  const heading = getShipHeading(ship);
+  if (heading === null) {
+    return "Not reported";
+  }
+
+  return `${Math.round(heading)}°`;
+}
+
+function readMapUrlState() {
+  const params = new URLSearchParams(window.location.search);
+  const ship = params.get("ship");
+  const region = params.get("region");
+  return {
+    ship: ship && DISNEY_SHIP_STYLES.has(ship) ? ship : null,
+    region: region && VALID_URL_REGION_KEYS.has(region) ? region : null
+  };
+}
+
+function updateMapUrl(partial = {}, { replace = false } = {}) {
+  if (suppressUrlSync) {
+    return;
+  }
+
+  const url = new URL(window.location.href);
+  if ("ship" in partial) {
+    if (partial.ship) {
+      url.searchParams.set("ship", partial.ship);
+    } else {
+      url.searchParams.delete("ship");
+    }
+  }
+
+  if ("region" in partial) {
+    if (partial.region) {
+      url.searchParams.set("region", partial.region);
+    } else {
+      url.searchParams.delete("region");
+    }
+  }
+
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (next === current) {
+    return;
+  }
+
+  const state = readMapUrlState();
+  if (replace) {
+    window.history.replaceState(state, "", next);
+  } else {
+    window.history.pushState(state, "", next);
+  }
+}
+
+function parseMapUrlOnLoad() {
+  const { ship, region } = readMapUrlState();
+  pendingUrlShip = ship;
+  pendingUrlRegion = region;
+
+  if (region === "parks") {
+    mapLayers.parks = true;
+    parksVisible = true;
+    syncLayerToggleInputs();
+  }
+}
+
+function syncLayerToggleInputs() {
+  layerToggleInputs.forEach((input) => {
+    const layerKey = input.dataset.layer;
+    if (layerKey in mapLayers) {
+      input.checked = mapLayers[layerKey];
+    }
+  });
+}
+
+function applyMapLayerVisibility() {
+  const toggleLayer = (layer, enabled) => {
+    if (enabled) {
+      if (!map.hasLayer(layer)) {
+        map.addLayer(layer);
+      }
+      return;
+    }
+
+    if (map.hasLayer(layer)) {
+      map.removeLayer(layer);
+    }
+  };
+
+  toggleLayer(shipMarkersLayer, mapLayers.ships);
+  toggleLayer(routesLayer, mapLayers.routes);
+  toggleLayer(dclPortsLayer, mapLayers.ports);
+  toggleLayer(parksLayer, mapLayers.parks && parksVisible);
+  toggleLayer(waterWaveLayer, mapLayers.waves);
+}
+
+function applyMapUrlState({ fromPopState = false } = {}) {
+  const { ship, region } = fromPopState ? readMapUrlState() : { ship: pendingUrlShip, region: pendingUrlRegion };
+  pendingUrlShip = null;
+  pendingUrlRegion = null;
+  suppressUrlSync = true;
+
+  if (region === "parks") {
+    setDisneyParksVisible(true, { updateUrl: false });
+  } else {
+    if (parksVisible) {
+      setDisneyParksVisible(false, { updateUrl: false });
+    }
+    if (region && REGION_BOUNDS[region]) {
+      const button = regionButtons.find((item) => item.dataset.region === region);
+      fitRegionOnMap(REGION_BOUNDS[region]);
+      setActiveRegionButton(button ?? null);
+    } else if (!ship) {
+      clearActiveRegionButtons();
+    }
+  }
+
+  if (ship) {
+    focusShipOnMap(ship, { updateUrl: false });
+  } else if (!region || region === "parks") {
+    clearSelectedShip({ updateUrl: false });
+  }
+
+  suppressUrlSync = false;
+}
+
+function clearActiveRegionButtons() {
+  regionButtons.forEach((button) => {
+    if (button.dataset.region === "parks") {
+      return;
+    }
+    button.classList.remove("is-active");
+  });
+  if (regionMoreMenu) {
+    regionMoreMenu.classList.remove("is-active");
+  }
+}
+
+function setActiveRegionButton(button) {
+  clearActiveRegionButtons();
+  if (!button) {
+    return;
+  }
+
+  button.classList.add("is-active");
+  if (regionMoreMenu?.contains(button)) {
+    regionMoreMenu.classList.add("is-active");
+  }
+}
+
+function handleRegionButtonClick(button) {
+  const regionKey = button.dataset.region;
+  if (!regionKey) {
+    return;
+  }
+
+  if (regionKey === "parks") {
+    toggleDisneyParks();
+    return;
+  }
+
+  if (REGION_BOUNDS[regionKey]) {
+    clearSelectedShip({ updateUrl: false });
+    fitRegionOnMap(REGION_BOUNDS[regionKey]);
+    setActiveRegionButton(button);
+    updateMapUrl({ region: regionKey, ship: null });
+  }
+
+  if (regionMoreMenu?.open) {
+    regionMoreMenu.open = false;
+  }
+}
+
+function renderFleetLegend(ships = currentSnapshot?.ships || []) {
+  if (!fleetLegendShips) {
+    return;
+  }
+
+  const legendShips = sortShipsByFleetAge(ships);
+  fleetLegendShips.innerHTML = legendShips
+    .map((ship) => {
+      const style = getShipStyle(ship);
+      return `
+        <li>
+          <span
+            class="legend-ship-swatch"
+            style="--ship-hull: ${style.hull}; --ship-keel: ${style.keel}"
+            aria-hidden="true"
+          ></span>
+          <span>${escapeHtml(style.code)} ${escapeHtml(style.name)}</span>
+        </li>
+      `;
+    })
+    .join("");
 }
 
 function normalizeDestination(value) {
@@ -961,6 +1244,7 @@ function shipNameMarkup(ship) {
 
 function renderFleet(ships) {
   fleetSummary.textContent = formatFleetPlotSummary(ships);
+  renderFleetLegend(ships);
 
   if (!ships.length) {
     shipList.innerHTML = `<div class="empty-state">No ships are configured.</div>`;
@@ -983,6 +1267,8 @@ function renderFleet(ships) {
           ? 'aria-disabled="true"'
           : 'tabindex="0" role="button"';
 
+      const shipStyle = getShipStyle(ship);
+
       return `
         <article
           class="${cardClasses.join(" ")}"
@@ -991,9 +1277,16 @@ function renderFleet(ships) {
           aria-label="${shipFocusAriaLabel(ship)}"
         >
           <div class="ship-card-top">
-            <div>
-              <h3>${shipNameMarkup(ship)}</h3>
-              <p class="ship-subline">${ship.className} • ${ship.homeRegion}</p>
+            <div class="ship-card-title">
+              <span
+                class="ship-card-swatch"
+                style="--ship-hull: ${shipStyle.hull}; --ship-keel: ${shipStyle.keel}"
+                aria-hidden="true"
+              ></span>
+              <div>
+                <h3>${shipNameMarkup(ship)}</h3>
+                <p class="ship-subline">${ship.className} • ${ship.homeRegion}</p>
+              </div>
             </div>
             <span class="ship-plot-badge ship-plot-badge-${plotStatus}">${plotStatusLabel(plotStatus)}</span>
           </div>
@@ -1035,7 +1328,7 @@ function isInteractiveElement(element) {
   return Boolean(element.closest("a, button, input, select, textarea"));
 }
 
-function focusShipOnMap(mmsi) {
+function focusShipOnMap(mmsi, { updateUrl = true } = {}) {
   const id = shipKey(mmsi);
   const marker = markers.get(id);
   const ship = currentSnapshot?.ships?.find((item) => shipKey(item) === id);
@@ -1060,6 +1353,10 @@ function focusShipOnMap(mmsi) {
     duration: 0.8
   });
   marker.openPopup();
+
+  if (updateUrl) {
+    updateMapUrl({ ship: id, region: null });
+  }
 }
 
 shipList.addEventListener("click", (event) => {
@@ -1105,6 +1402,10 @@ function popupMarkup(ship) {
   const navigationLine = navigationStatus
     ? `<p class="popup-copy">Navigation: ${escapeHtml(navigationStatus)}</p>`
     : "";
+  const headingLine =
+    getPlotStatus(ship) === "live"
+      ? `<p class="popup-copy">Heading: ${formatHeading(ship)}</p>`
+      : "";
 
   return `
     <div class="ship-popup">
@@ -1113,6 +1414,7 @@ function popupMarkup(ship) {
       <p class="popup-copy">Next stop: ${destinationMarkup(ship.destination)}</p>
       <p class="popup-copy">Sailing: ${sailingLine}</p>
       <p class="popup-copy">Map position: ${formatShipPosition(ship)}</p>
+      ${headingLine}
       <p class="popup-copy">Speed: ${formatSpeed(ship.speedKnots)}</p>
       <p class="popup-copy">ETA: ${ship.eta ? formatTime(ship.eta) : "Not reported"}</p>
       ${navigationLine}
@@ -1267,11 +1569,15 @@ function getPortBounds(ports = currentSnapshot?.ports || []) {
   return bounds.length ? bounds : null;
 }
 
-function clearSelectedShip() {
+function clearSelectedShip({ updateUrl = true } = {}) {
   selectedShipMmsi = null;
   map.closePopup();
   if (currentSnapshot) {
     renderFleet(currentSnapshot.ships);
+  }
+
+  if (updateUrl) {
+    updateMapUrl({ ship: null });
   }
 }
 
@@ -1318,7 +1624,7 @@ function syncPorts(ports = []) {
         weight: 2,
         fillColor: "#d94f3d",
         fillOpacity: 0.9
-      }).addTo(map);
+      }).addTo(dclPortsLayer);
       dclPortMarkers.set(port.id, marker);
     } else {
       marker.setLatLng([port.latitude, port.longitude]);
@@ -1330,7 +1636,7 @@ function syncPorts(ports = []) {
 
   for (const [id, marker] of dclPortMarkers) {
     if (!livePortIds.has(id)) {
-      map.removeLayer(marker);
+      dclPortsLayer.removeLayer(marker);
       dclPortMarkers.delete(id);
     }
   }
@@ -1343,7 +1649,7 @@ function syncDisneyParks() {
       marker = L.marker([park.latitude, park.longitude], {
         icon: parkMarkerIcon(park),
         zIndexOffset: -500
-      }).addTo(map);
+      }).addTo(parksLayer);
       disneyParkMarkers.set(park.id, marker);
     } else {
       marker.setLatLng([park.latitude, park.longitude]);
@@ -1356,14 +1662,16 @@ function syncDisneyParks() {
 
 function removeDisneyParks() {
   for (const marker of disneyParkMarkers.values()) {
-    map.removeLayer(marker);
+    parksLayer.removeLayer(marker);
   }
   disneyParkMarkers.clear();
   map.closePopup();
 }
 
-function setDisneyParksVisible(isVisible) {
+function setDisneyParksVisible(isVisible, { updateUrl = true } = {}) {
   parksVisible = isVisible;
+  mapLayers.parks = isVisible;
+  syncLayerToggleInputs();
   regionButtons
     .filter((button) => button.dataset.region === "parks")
     .forEach((button) => {
@@ -1373,11 +1681,19 @@ function setDisneyParksVisible(isVisible) {
 
   if (parksVisible) {
     syncDisneyParks();
+    applyMapLayerVisibility();
     fitRegionOnMap(getDisneyParkBounds());
+    if (updateUrl) {
+      updateMapUrl({ region: "parks", ship: null });
+    }
     return;
   }
 
   removeDisneyParks();
+  applyMapLayerVisibility();
+  if (updateUrl) {
+    updateMapUrl({ region: null });
+  }
 }
 
 function toggleDisneyParks() {
@@ -1393,7 +1709,7 @@ function syncMap(ships) {
     if (!markerCoordinate) {
       const existing = markers.get(id);
       if (existing) {
-        map.removeLayer(existing);
+        shipMarkersLayer.removeLayer(existing);
         markers.delete(id);
       }
       removeShipRoute(id);
@@ -1406,10 +1722,17 @@ function syncMap(ships) {
     if (!marker) {
       marker = L.marker([markerCoordinate.latitude, markerCoordinate.longitude], {
         icon: shipMarkerIcon(plotStatus)
-      }).addTo(map);
+      }).addTo(shipMarkersLayer);
 
       markers.set(id, marker);
       marker.bindPopup(popupMarkup(ship));
+      marker.on("click", () => {
+        selectedShipMmsi = id;
+        if (currentSnapshot) {
+          renderFleet(currentSnapshot.ships);
+        }
+        updateMapUrl({ ship: id, region: null });
+      });
     } else {
       marker.setLatLng([markerCoordinate.latitude, markerCoordinate.longitude]);
       marker.setIcon(shipMarkerIcon(plotStatus));
@@ -1426,12 +1749,14 @@ function syncMap(ships) {
     if (marker.isPopupOpen()) {
       marker.openPopup();
     }
-    if (plotStatus === "estimated") {
-      removeShipRoute(id);
+    if (mapLayers.routes && ship.destination) {
+      syncShipRoute(ship, { plotStatus });
     } else {
-      syncShipRoute(ship);
+      removeShipRoute(id);
     }
   });
+
+  applyMapLayerVisibility();
 
   if (selectedShipMmsi && markers.has(selectedShipMmsi)) {
     markers.get(selectedShipMmsi).openPopup();
@@ -1439,7 +1764,7 @@ function syncMap(ships) {
 
   for (const [id, marker] of markers) {
     if (!liveMarkerIds.has(id)) {
-      map.removeLayer(marker);
+      shipMarkersLayer.removeLayer(marker);
       markers.delete(id);
       removeShipRoute(id);
     }
@@ -1463,55 +1788,107 @@ function removeShipRoute(mmsi) {
   const id = shipKey(mmsi);
   const routeLine = routeLines.get(id);
   if (routeLine) {
-    map.removeLayer(routeLine);
+    routesLayer.removeLayer(routeLine);
     routeLines.delete(id);
   }
 
   const portMarker = portMarkers.get(id);
   if (portMarker) {
-    map.removeLayer(portMarker);
+    routesLayer.removeLayer(portMarker);
     portMarkers.delete(id);
   }
 }
 
-function syncShipRoute(ship) {
+function syncShipRoute(ship, options = {}) {
   const id = shipKey(ship);
+  const plotStatus = options.plotStatus ?? getPlotStatus(ship);
+  const isEstimatedHint = plotStatus === "estimated";
   const destinationCoordinate = getDestinationCoordinate(ship.destination);
-  if (!destinationCoordinate) {
+
+  if (!mapLayers.routes || !destinationCoordinate) {
     removeShipRoute(id);
     return;
   }
 
-  const routePoints = buildSeaRoute(ship, destinationCoordinate);
+  const markerCoordinate = getShipMarkerCoordinate(ship);
+  const routeShip =
+    markerCoordinate
+      ? { ...ship, latitude: markerCoordinate.latitude, longitude: markerCoordinate.longitude }
+      : ship;
+
+  if (routeShip.latitude == null || routeShip.longitude == null) {
+    removeShipRoute(id);
+    return;
+  }
+
+  const start = [routeShip.latitude, routeShip.longitude];
+  const routePoints =
+    routeDistance(start, destinationCoordinate) < 0.08
+      ? [start, destinationCoordinate]
+      : buildSeaRoute(routeShip, destinationCoordinate);
+
+  const lineStyle = isEstimatedHint
+    ? {
+        className: "ship-route-line ship-route-line-estimated",
+        color: "#a66910",
+        weight: 2,
+        opacity: 0.4,
+        dashArray: "4 10",
+        lineCap: "round"
+      }
+    : {
+        className: "ship-route-line ship-route-line-live",
+        color: "#2f6f9d",
+        weight: 2.25,
+        opacity: 0.62,
+        dashArray: "3 9",
+        lineCap: "round"
+      };
+
+  const portStyle = isEstimatedHint
+    ? {
+        className: "ship-route-port ship-route-port-estimated",
+        radius: 4,
+        color: "#a66910",
+        weight: 1.5,
+        fillColor: "#fff8ef",
+        fillOpacity: 0.8
+      }
+    : {
+        className: "ship-route-port ship-route-port-live",
+        radius: 4,
+        color: "#2f6f9d",
+        weight: 1.5,
+        fillColor: "#ffffff",
+        fillOpacity: 0.86
+      };
+
   let routeLine = routeLines.get(id);
   if (!routeLine) {
-    routeLine = L.polyline(routePoints, {
-      color: "#2f6f9d",
-      weight: 2.25,
-      opacity: 0.62,
-      dashArray: "3 9",
-      lineCap: "round"
-    }).addTo(map);
+    routeLine = L.polyline(routePoints, lineStyle).addTo(routesLayer);
     routeLines.set(id, routeLine);
   } else {
+    routeLine.setStyle(lineStyle);
     routeLine.setLatLngs(routePoints);
+    if (!routesLayer.hasLayer(routeLine)) {
+      routeLine.addTo(routesLayer);
+    }
   }
 
   let portMarker = portMarkers.get(id);
   if (!portMarker) {
-    portMarker = L.circleMarker(destinationCoordinate, {
-      radius: 4,
-      color: "#2f6f9d",
-      weight: 1.5,
-      fillColor: "#ffffff",
-      fillOpacity: 0.86
-    }).addTo(map);
+    portMarker = L.circleMarker(destinationCoordinate, portStyle).addTo(routesLayer);
     portMarkers.set(id, portMarker);
   } else {
+    portMarker.setStyle(portStyle);
     portMarker.setLatLng(destinationCoordinate);
+    if (!routesLayer.hasLayer(portMarker)) {
+      portMarker.addTo(routesLayer);
+    }
   }
 
-  routeLine.bindTooltip(`${ship.name} to ${ship.destination}`);
+  const routeLabel = isEstimatedHint ? `${ship.name} toward ${ship.destination} (estimated)` : `${ship.name} to ${ship.destination}`;
+  routeLine.bindTooltip(routeLabel);
   portMarker.bindPopup(routePopupMarkup(ship));
 }
 
@@ -1527,6 +1904,10 @@ function render(data) {
   }
   syncPorts(ports);
   syncMap(ships);
+
+  if (pendingUrlShip || pendingUrlRegion) {
+    applyMapUrlState();
+  }
 }
 
 function hasUsefulShipData(snapshot) {
@@ -1718,3 +2099,12 @@ if (cachedSnapshot) {
 }
 
 renderWaterWaves();
+applyMapLayerVisibility();
+
+if (pendingUrlShip || pendingUrlRegion) {
+  if (cachedSnapshot) {
+    applyMapUrlState();
+  } else {
+    updateMapUrl(readMapUrlState(), { replace: true });
+  }
+}

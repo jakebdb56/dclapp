@@ -40,51 +40,83 @@
               <p>Live AIS and estimated positions. Tap markers or a ship in the fleet drawer.</p>
             </div>
             <div class="map-actions">
-              <button class="map-action-button" type="button" data-region="bahamas">
-                Bahamas
-              </button>
-              <button class="map-action-button" type="button" data-region="caribbean">
-                Caribbean
-              </button>
-              <button class="map-action-button" type="button" data-region="europe">
-                Europe
-              </button>
-              <button class="map-action-button" type="button" data-region="alaska">
-                Alaska
-              </button>
-              <button class="map-action-button" type="button" data-region="bermudaCanada">
-                Bermuda & Canada
-              </button>
-              <button class="map-action-button" type="button" data-region="mexicoPacific">
-                Mexico
-              </button>
-              <button class="map-action-button" type="button" data-region="panamaCanal">
-                Panama Canal
-              </button>
-              <button class="map-action-button" type="button" data-region="transatlantic">
-                Transatlantic
-              </button>
-              <button class="map-action-button" type="button" data-region="pacificCoast">
-                Pacific Coast
-              </button>
-              <button class="map-action-button" type="button" data-region="hawaii">
-                Hawai'i
-              </button>
-              <button class="map-action-button" type="button" data-region="southPacific">
-                South Pacific
-              </button>
-              <button class="map-action-button" type="button" data-region="australiaNewZealand">
-                Australia & New Zealand
-              </button>
-              <button class="map-action-button" type="button" data-region="singapore">
-                Singapore
-              </button>
-              <button class="map-action-button" type="button" data-region="parks">
-                Parks
-              </button>
-              <button id="view-all" class="map-action-button" type="button">
-                View All
-              </button>
+              <div class="map-actions-primary">
+                <button class="map-action-button" type="button" data-region="bahamas">
+                  Bahamas
+                </button>
+                <button class="map-action-button" type="button" data-region="caribbean">
+                  Caribbean
+                </button>
+                <button class="map-action-button" type="button" data-region="europe">
+                  Europe
+                </button>
+                <button class="map-action-button" type="button" data-region="alaska">
+                  Alaska
+                </button>
+                <button class="map-action-button" type="button" data-region="parks">
+                  Parks
+                </button>
+                <button id="view-all" class="map-action-button" type="button">
+                  View All
+                </button>
+                <details id="map-layers" class="map-layers">
+                  <summary class="map-action-button map-layers-trigger">Layers</summary>
+                  <div class="map-layers-menu" role="group" aria-label="Map layers">
+                    <label class="map-layer-option">
+                      <input type="checkbox" data-layer="ships" checked />
+                      Ships
+                    </label>
+                    <label class="map-layer-option">
+                      <input type="checkbox" data-layer="routes" checked />
+                      Routes
+                    </label>
+                    <label class="map-layer-option">
+                      <input type="checkbox" data-layer="ports" checked />
+                      DCL ports
+                    </label>
+                    <label class="map-layer-option">
+                      <input type="checkbox" data-layer="parks" />
+                      Parks
+                    </label>
+                    <label class="map-layer-option">
+                      <input type="checkbox" data-layer="waves" />
+                      Waves
+                    </label>
+                  </div>
+                </details>
+                <details id="region-more" class="region-more">
+                  <summary class="map-action-button region-more-trigger">More regions</summary>
+                  <div class="region-more-menu" role="menu">
+                    <button class="map-action-button region-more-item" type="button" data-region="bermudaCanada" role="menuitem">
+                      Bermuda & Canada
+                    </button>
+                    <button class="map-action-button region-more-item" type="button" data-region="mexicoPacific" role="menuitem">
+                      Mexico
+                    </button>
+                    <button class="map-action-button region-more-item" type="button" data-region="panamaCanal" role="menuitem">
+                      Panama Canal
+                    </button>
+                    <button class="map-action-button region-more-item" type="button" data-region="transatlantic" role="menuitem">
+                      Transatlantic
+                    </button>
+                    <button class="map-action-button region-more-item" type="button" data-region="pacificCoast" role="menuitem">
+                      Pacific Coast
+                    </button>
+                    <button class="map-action-button region-more-item" type="button" data-region="hawaii" role="menuitem">
+                      Hawai'i
+                    </button>
+                    <button class="map-action-button region-more-item" type="button" data-region="southPacific" role="menuitem">
+                      South Pacific
+                    </button>
+                    <button class="map-action-button region-more-item" type="button" data-region="australiaNewZealand" role="menuitem">
+                      Australia & New Zealand
+                    </button>
+                    <button class="map-action-button region-more-item" type="button" data-region="singapore" role="menuitem">
+                      Singapore
+                    </button>
+                  </div>
+                </details>
+              </div>
               <button id="fleet-toggle" class="drawer-toggle" type="button" aria-expanded="false" aria-controls="fleet-drawer">
                 Show fleet
               </button>
@@ -96,6 +128,13 @@
               <div>
                 <h2>Fleet</h2>
                 <p id="fleet-summary">Checking vessel pages every minute...</p>
+              </div>
+            </div>
+            <div class="fleet-legend" aria-label="Map legend">
+              <ul class="fleet-legend-ships" id="fleet-legend-ships" aria-label="Ship marker colors"></ul>
+              <div class="fleet-legend-status">
+                <span class="fleet-legend-item"><span class="legend-swatch legend-swatch-live" aria-hidden="true"></span> Live AIS</span>
+                <span class="fleet-legend-item"><span class="legend-swatch legend-swatch-estimated" aria-hidden="true"></span> Estimated</span>
               </div>
             </div>
             <div id="ship-list" class="ship-list"></div>
