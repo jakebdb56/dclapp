@@ -38,7 +38,15 @@ async function upload(request, env) {
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    if (url.hostname === "www.thinkery.tech" ||
+        (url.hostname === "thinkery.tech" && url.protocol !== "https:")) {
+      url.protocol = "https:";
+      url.hostname = "thinkery.tech";
+      return Response.redirect(url.href, 308);
+    }
+    const { pathname } = url;
+    if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     if (pathname.startsWith("/api/tiles/")) return mapTile(request, env);
     if (pathname !== "/api/ships") return new Response("Not found", { status: 404 });
     try {

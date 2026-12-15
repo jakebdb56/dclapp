@@ -63,3 +63,11 @@ test("tile requests stay on the tracker and accept only supported tile coordinat
   assert.equal(result.headers.get("X-Private"), null);
   assert.equal(upstream.mock.calls[0].arguments[0], "https://basemaps.cartocdn.com/dark_all/1/1/1.png?key=test-key");
 });
+
+test("production redirects preserve paths and ship links on the canonical HTTPS host", async () => {
+  for (const origin of ["https://www.thinkery.tech", "http://thinkery.tech"]) {
+    const response = await worker.fetch(new Request(origin + "/?ship=311001098"), {});
+    assert.equal(response.status, 308);
+    assert.equal(response.headers.get("Location"), "https://thinkery.tech/?ship=311001098");
+  }
+});
