@@ -72,6 +72,8 @@ runs `npm test`, then `npx cf deploy --mode live` builds and deploys the
 production Worker and static assets if tests pass. Preview builds are disabled.
 Check **dcl-fleet-prod → Builds** in Cloudflare for deployment status.
 The scheduled GitHub Actions job only refreshes fleet data.
+Cloudflare builds inherit the existing production KV binding and Worker
+secrets. Do not upload local secrets files to GitHub.
 
 For a manual deployment, keep production secrets in ignored
 `.dev.vars.live` and staging secrets in ignored `.dev.vars`. Each file
