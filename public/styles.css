@@ -138,6 +138,18 @@ body {
   letter-spacing: .22em;
   text-transform: uppercase;
 }
+.about-link {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d6edff;
+  font: .76rem/1.25 var(--font-sans);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.site-disclaimer a, .about-dialog a { color: var(--accent); }
 .hero-controls { gap: 1.4rem; color: white; }
 .status-panel { flex-direction: column; align-items: flex-end; gap: 3px; }
 .status-chip { display: flex; gap: .35rem; align-items: center; font-size: .88rem; }
