@@ -1,0 +1,29 @@
+name: Publish staging fleet
+
+on:
+  push:
+    branches: [codex/cloudflare-dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-fleet
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Collect and upload the latest fleet
+        env:
+          FLEET_URL: https://dcl-tracker-staging.jakeeverettbrown.workers.dev/api/ships
+          UPLOAD_TOKEN: ${{ secrets.DCL_STAGING_UPLOAD_TOKEN }}
+        run: node lib/publish-fleet.js

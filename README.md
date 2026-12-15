@@ -22,7 +22,35 @@ Mobile-friendly web app for tracking Disney Cruise Line ships with AIS position 
 - Disney Destiny
 - Disney Adventure
 
-## Local setup
+## Cloudflare local development
+
+Use Node 24.24.0 (see `.nvmrc`). Run `npm ci`, then `npm run dev`
+and open the local URL printed by Vite. No Cloudflare login is required.
+Run `npm test` and `npm run build` to check the Worker and build the
+static assets under `.cloudflare/output/`. Building does not deploy.
+
+For local writes, generate a random local-only UPLOAD_TOKEN in the ignored
+`.dev.vars` before starting Vite. Run the following from another terminal
+using the port printed by Vite.
+
+```bash
+FLEET_URL=http://127.0.0.1:5173/api/ships node --env-file=.dev.vars lib/publish-fleet.js
+```
+
+## Cloudflare staging
+
+The staging Worker serves public GET requests at [the fleet API](https://dcl-tracker-staging.jakeeverettbrown.workers.dev/api/ships).
+Pushes to `codex/cloudflare-dev` run the staging fleet workflow, which sends a
+single authenticated PUT using the repository secret `DCL_STAGING_UPLOAD_TOKEN`.
+This must match the staging Worker secret `UPLOAD_TOKEN`. Pushes refresh data
+only. Worker code is deployed separately. There is no scheduled staging job.
+
+The FLEET KV namespace stores one fleet snapshot for up to seven days.
+Uploads with zero positions are rejected. Data older than ten minutes is marked
+stale. Browser trails are in memory only. Voyage identification is disabled.
+The Vercel instructions below refer to the separate legacy deployment.
+
+## Vercel local setup
 
 1. Install Node.js 24 or newer. The local setup has been updated and verified with Node.js 24.14.1.
 2. Copy `.env.example` to `.env`.
@@ -64,3 +92,14 @@ You can also run the workflow manually with `Run workflow` from the Actions tab.
 - On Vercel, `/api/ships` serves the last good cached snapshot from Redis and never waits on a live scrape.
 - The optional `/api/refresh-ships` endpoint can be used for manual warming from Vercel. If you set `CRON_SECRET`, send it as a bearer token or `?secret=...`.
 - Vercel may time out while scraping VesselFinder directly, so scheduled warming runs in GitHub Actions and writes to Redis directly.
+
+## Checking data sources
+
+Run `npm run check:collection` to make a single direct collection pass from
+the current machine without Redis or the production API. A nonzero exit
+indicates missing positions. Check report dates separately.
+The last-seen field comes from vessel details and may differ from the map fix time.
+
+On December 15, 2026, the local Worker returned eight positions while a
+Cloudflare preview timed out for every ship, including with 12-second
+map requests in groups of three. Collect outside the Worker.
