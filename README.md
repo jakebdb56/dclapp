@@ -67,7 +67,13 @@ continue independently of DNS. Keep that endpoint enabled. Set the GitHub
 secret `DCL_PRODUCTION_UPLOAD_TOKEN` to the production Worker's `UPLOAD_TOKEN`.
 Use a different token and KV namespace for staging.
 
-Worker code is deployed separately. Keep production secrets in ignored
+Cloudflare Workers Builds watches `jakebdb56/dclapp` on `main`. Each push
+runs `npm test`, then `npx cf deploy --mode live` builds and deploys the
+production Worker and static assets if tests pass. Preview builds are disabled.
+Check **dcl-fleet-prod → Builds** in Cloudflare for deployment status.
+The scheduled GitHub Actions job only refreshes fleet data.
+
+For a manual deployment, keep production secrets in ignored
 `.dev.vars.live` and staging secrets in ignored `.dev.vars`. Each file
 contains only `UPLOAD_TOKEN` and `CARTO_BASEMAPS_KEY`. With the Cloudflare CLI
 authenticated, verify the target and bindings before deploying.
