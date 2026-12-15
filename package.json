@@ -11,9 +11,17 @@
   },
   "scripts": {
     "start": "node --env-file=.env server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "dev": "vite",
+    "build": "vite build",
+    "check:collection": "node lib/collection-check.js"
   },
   "engines": {
     "node": "24.x"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "^1.1.0",
+    "vite": "^8.4.4"
   }
 }

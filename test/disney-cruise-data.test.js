@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { mergeShipSnapshots } from "../lib/disney-cruise-data.js";
 
-test("mergeShipSnapshots preserves activeSailing when a refresh omits sailing data", () => {
+test("mergeShipSnapshots drops legacy activeSailing when a refresh omits sailing data", () => {
   const previousSnapshot = {
     connection: {
       status: "connected",
@@ -39,8 +39,7 @@ test("mergeShipSnapshots preserves activeSailing when a refresh omits sailing da
         mmsi: "311001098",
         name: "Disney Wish",
         latitude: 28.5,
-        longitude: -80.5,
-        activeSailing: null
+        longitude: -80.5
       }
     ],
     ports: []
@@ -49,5 +48,5 @@ test("mergeShipSnapshots preserves activeSailing when a refresh omits sailing da
   const merged = mergeShipSnapshots(previousSnapshot, nextSnapshot);
 
   assert.equal(merged.ships[0].latitude, 28.5);
-  assert.equal(merged.ships[0].activeSailing?.url, "https://example.com/wish-1");
+  assert.equal(merged.ships[0].activeSailing, undefined);
 });

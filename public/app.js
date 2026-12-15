@@ -18,7 +18,6 @@ const viewAllButton = document.querySelector("#view-all");
 const regionMoreMenu = document.querySelector("#region-more");
 const mapLayersMenu = document.querySelector("#map-layers");
 const colorSchemeToggle = document.querySelector("#color-scheme-toggle");
-const sailingOverlay = document.querySelector("#sailing-overlay");
 const layerToggleInputs = Array.from(document.querySelectorAll("[data-layer]"));
 const regionButtons = Array.from(document.querySelectorAll("[data-region]"));
 const toggleButtons = Array.from(document.querySelectorAll(".toggle-button"));
@@ -28,7 +27,6 @@ const aboutDialog = document.querySelector("#about-dialog");
 const POLL_INTERVAL_MS = 60000;
 const COLD_START_RETRY_MS = 15000;
 const SNAPSHOT_STORAGE_KEY = "dcl-tracker-snapshot";
-const TRAIL_STORAGE_KEY = "dcl-tracker-trails";
 const COLOR_SCHEME_STORAGE_KEY = "dcl-tracker-color-scheme";
 const LEGACY_MAP_THEME_STORAGE_KEY = "dcl-tracker-map-theme";
 const VALID_COLOR_SCHEMES = new Set(["light", "dark"]);
@@ -533,7 +531,6 @@ const shipMarkersLayer = L.markerClusterGroup({
 }).addTo(map);
 const routesLayer = L.layerGroup().addTo(map);
 const trailsLayer = L.layerGroup().addTo(map);
-const sailingItineraryLayer = L.layerGroup().addTo(map);
 const dclPortsLayer = L.layerGroup().addTo(map);
 const parksLayer = L.layerGroup();
 const waterWaveLayer = L.layerGroup();
@@ -550,8 +547,7 @@ const markerSlideFrames = new Map();
 const waterWaveMarkers = [];
 const routeLines = new Map();
 const trailLines = new Map();
-const sailingItineraryMarkers = new Map();
-let positionTrails = new Map();
+const positionTrails = new Map();
 const portMarkers = new Map();
 const dclPortMarkers = new Map();
 const disneyParkMarkers = new Map();
@@ -653,7 +649,7 @@ window.addEventListener("popstate", () => {
 });
 
 parseMapUrlOnLoad();
-positionTrails = loadPositionTrails();
+
 const initialUrlState = readMapUrlState();
 setColorScheme(initialUrlState.theme || readColorScheme(), {
   updateUrl: false,
@@ -740,53 +736,6 @@ function formatHeading(ship) {
   }
 
   return `${Math.round(heading)}°`;
-}
-
-function loadPositionTrails() {
-  try {
-    const stored = localStorage.getItem(TRAIL_STORAGE_KEY);
-    if (!stored) {
-      return new Map();
-    }
-
-    const parsed = JSON.parse(stored);
-    if (!parsed || typeof parsed !== "object") {
-      return new Map();
-    }
-
-    return new Map(
-      Object.entries(parsed).map(([mmsi, points]) => [
-        mmsi,
-        Array.isArray(points)
-          ? points
-              .filter(
-                (point) =>
-                  Number.isFinite(point?.lat) &&
-                  Number.isFinite(point?.lng) &&
-                  typeof point?.t === "string"
-              )
-              .slice(-TRAIL_MAX_POINTS)
-          : []
-      ])
-    );
-  } catch {
-    return new Map();
-  }
-}
-
-function savePositionTrails() {
-  const payload = {};
-  for (const [mmsi, points] of positionTrails) {
-    if (points.length) {
-      payload[mmsi] = points;
-    }
-  }
-
-  try {
-    localStorage.setItem(TRAIL_STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    // Ignore quota or privacy errors.
-  }
 }
 
 function readColorScheme() {
@@ -1181,16 +1130,6 @@ function getShipMarkerCoordinate(ship) {
     };
   }
 
-  const departurePortCoordinate = getDestinationCoordinate(ship.activeSailing?.departurePort);
-  if (departurePortCoordinate) {
-    return {
-      latitude: departurePortCoordinate[0],
-      longitude: departurePortCoordinate[1],
-      plotStatus: "estimated",
-      estimateSource: ship.activeSailing?.departurePort || "Departure port"
-    };
-  }
-
   const fallbackPort = DISNEY_SHIP_FALLBACK_PORTS.get(shipKey(ship));
   const fallbackPortCoordinate = getDestinationCoordinate(fallbackPort);
   if (fallbackPortCoordinate) {
@@ -1342,119 +1281,11 @@ function toLatLngBounds(bounds) {
   return L.latLngBounds(bounds);
 }
 
-function extractEndingPortFromTitle(title) {
-  const match = cleanText(title)?.match(/\bending in (.+)$/i);
-  return match ? cleanText(match[1]) : null;
-}
-
-function cleanText(value) {
-  if (!value || typeof value !== "string") {
-    return null;
-  }
-
-  const trimmed = value.replace(/\s+/g, " ").trim();
-  return trimmed || null;
-}
-
-function getActiveSailingItineraryPorts(ship) {
-  const sailing = ship?.activeSailing;
-  if (!sailing) {
-    return [];
-  }
-
-  const ports = [];
-  if (sailing.departurePort) {
-    ports.push({ name: sailing.departurePort, role: "departure" });
-  }
-
-  const endingPort = extractEndingPortFromTitle(sailing.title);
-  if (endingPort && endingPort !== sailing.departurePort) {
-    ports.push({ name: endingPort, role: "ending" });
-  }
-
-  return ports;
-}
-
-function activeSailingItineraryMarkup(ship) {
-  const ports = getActiveSailingItineraryPorts(ship);
-  if (!ports.length) {
-    return "";
-  }
-
-  const labels = ports.map((port) => {
-    const label = port.role === "ending" ? `Ending: ${port.name}` : `From: ${port.name}`;
-    return escapeHtml(label);
-  });
-
-  return `<p class="popup-copy">${labels.join(" • ")}</p>`;
-}
-
-function formatSailingDateRange(departureDate, returnDate) {
-  const departure = departureDate ? new Date(departureDate) : null;
-  const returning = returnDate ? new Date(returnDate) : null;
-  if (
-    !departure ||
-    !returning ||
-    Number.isNaN(departure.getTime()) ||
-    Number.isNaN(returning.getTime())
-  ) {
-    return null;
-  }
-
-  const sameYear = departure.getUTCFullYear() === returning.getUTCFullYear();
-  const sameMonth = sameYear && departure.getUTCMonth() === returning.getUTCMonth();
-  const departureLabel = departure.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: sameYear ? undefined : "numeric",
-    timeZone: "UTC"
-  });
-  const returnLabel = returning.toLocaleDateString(undefined, {
-    month: sameMonth ? undefined : "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC"
-  });
-
-  return `${departureLabel}-${returnLabel}`;
-}
-
-function activeSailingMarkup(ship) {
-  const sailing = ship.activeSailing;
-  if (!sailing?.code) {
-    return "";
-  }
-
-  const codeMarkup = sailing.url
-    ? `<a href="${escapeHtml(sailing.url)}" target="_blank" rel="noreferrer">${escapeHtml(sailing.code)}</a>`
-    : escapeHtml(sailing.code);
-  const dateRange = formatSailingDateRange(sailing.departureDate, sailing.returnDate);
-  const dateLine = dateRange ? `<p class="popup-copy">Dates: ${escapeHtml(dateRange)}</p>` : "";
-
-  return `<p class="popup-copy">Sailing: ${codeMarkup}</p>${dateLine}${activeSailingItineraryMarkup(ship)}`;
-}
-
-function activeSailingCodeMarkup(ship) {
-  const sailing = ship.activeSailing;
-  if (!sailing?.code) {
-    return "Not reported";
-  }
-
-  const code = sailing.url
-    ? `<a href="${escapeHtml(sailing.url)}" target="_blank" rel="noreferrer">${escapeHtml(sailing.code)}</a>`
-    : escapeHtml(sailing.code);
-  const dateRange = formatSailingDateRange(sailing.departureDate, sailing.returnDate);
-
-  return dateRange ? `${code}<span class="sailing-date-range"> • ${escapeHtml(dateRange)}</span>` : code;
-}
-
 function recordPositionTrails(ships) {
-  let changed = false;
-
   ships.forEach((ship) => {
     const id = shipKey(ship);
     const coordinate = getShipMarkerCoordinate(ship);
-    if (!coordinate) {
+    if (!coordinate || coordinate.plotStatus === "estimated") {
       return;
     }
 
@@ -1473,12 +1304,7 @@ function recordPositionTrails(ships) {
     }
 
     positionTrails.set(id, [...trail, point].slice(-TRAIL_MAX_POINTS));
-    changed = true;
   });
-
-  if (changed) {
-    savePositionTrails();
-  }
 }
 
 function removeShipTrail(mmsi) {
@@ -1548,77 +1374,6 @@ function syncTrails(ships) {
       trailLines.delete(id);
     }
   }
-}
-
-function clearSailingItineraryMarkers() {
-  for (const marker of sailingItineraryMarkers.values()) {
-    sailingItineraryLayer.removeLayer(marker);
-  }
-  sailingItineraryMarkers.clear();
-}
-
-function syncSailingItinerary(ship) {
-  clearSailingItineraryMarkers();
-  if (!ship) {
-    return;
-  }
-
-  getActiveSailingItineraryPorts(ship).forEach((port, index) => {
-    const coordinate = getDestinationCoordinate(port.name);
-    if (!coordinate) {
-      return;
-    }
-
-    const isEnding = port.role === "ending";
-    const marker = L.circleMarker(coordinate, {
-      className: isEnding ? "sailing-itinerary-port sailing-itinerary-port-ending" : "sailing-itinerary-port",
-      radius: isEnding ? 6 : 5,
-      color: isEnding ? "#a66910" : "#123d73",
-      weight: 2,
-      fillColor: "#ffffff",
-      fillOpacity: 0.92
-    }).addTo(sailingItineraryLayer);
-
-    marker.bindPopup(
-      `<div><strong>${escapeHtml(port.name)}</strong><p class="popup-copy">${isEnding ? "Ending port" : "Departure port"} • ${escapeHtml(ship.name)}</p></div>`
-    );
-    marker.bindTooltip(`${isEnding ? "Ending" : "Departure"}: ${port.name}`);
-    sailingItineraryMarkers.set(`${shipKey(ship)}-${index}`, marker);
-  });
-}
-
-function syncSailingOverlay(ship) {
-  if (!sailingOverlay) {
-    return;
-  }
-
-  if (!ship?.activeSailing) {
-    sailingOverlay.hidden = true;
-    sailingOverlay.innerHTML = "";
-    return;
-  }
-
-  const sailing = ship.activeSailing;
-  const codeMarkup = sailing.url
-    ? `<a href="${escapeHtml(sailing.url)}" target="_blank" rel="noreferrer">${escapeHtml(sailing.code || "Sailing")}</a>`
-    : escapeHtml(sailing.code || "Sailing");
-  const dateRange = formatSailingDateRange(sailing.departureDate, sailing.returnDate);
-  const itineraryPorts = getActiveSailingItineraryPorts(ship);
-  const itineraryLine = itineraryPorts.length
-    ? `<p class="sailing-overlay-itinerary">${itineraryPorts.map((port) => escapeHtml(port.name)).join(" → ")}</p>`
-    : "";
-  const titleLine = sailing.title ? `<p class="sailing-overlay-title">${escapeHtml(sailing.title)}</p>` : "";
-
-  sailingOverlay.innerHTML = `
-    <div class="sailing-overlay-card">
-      <p class="sailing-overlay-eyebrow">${escapeHtml(ship.name)}</p>
-      <h3 class="sailing-overlay-heading">${codeMarkup}</h3>
-      ${titleLine}
-      ${dateRange ? `<p class="sailing-overlay-dates">${escapeHtml(dateRange)}</p>` : ""}
-      ${itineraryLine}
-    </div>
-  `;
-  sailingOverlay.hidden = false;
 }
 
 function getSeaRouteWaypoints(destination) {
@@ -1867,10 +1622,6 @@ function renderFleet(ships) {
               <span>ETA</span>
               <strong>${ship.eta ? formatTime(ship.eta) : "Not reported"}</strong>
             </div>
-            <div class="ship-metric">
-              <span>Sailing</span>
-              <strong>${activeSailingCodeMarkup(ship)}</strong>
-            </div>
           </div>
 
           <p class="ship-meta">
@@ -1893,8 +1644,6 @@ function focusShipOnMap(mmsi, { updateUrl = true } = {}) {
   const ship = currentSnapshot?.ships?.find((item) => shipKey(item) === id);
 
   selectedShipMmsi = id;
-  syncSailingOverlay(ship || null);
-  syncSailingItinerary(ship || null);
   if (currentSnapshot) {
     renderFleet(currentSnapshot.ships);
     syncTrails(currentSnapshot.ships);
@@ -1954,7 +1703,6 @@ function popupMarkup(ship) {
   const vesselFinderLink = ship.detailsUrl
     ? `<p class="popup-copy">Source: <a href="${escapeHtml(ship.detailsUrl)}" target="_blank" rel="noreferrer">VesselFinder</a></p>`
     : "";
-  const sailingBlock = activeSailingMarkup(ship) || `<p class="popup-copy">Sailing: Not reported</p>`;
   const navigationStatus = ship.navigationStatus?.trim();
   const navigationLine = navigationStatus
     ? `<p class="popup-copy">Navigation: ${escapeHtml(navigationStatus)}</p>`
@@ -1969,7 +1717,6 @@ function popupMarkup(ship) {
       <strong>${shipNameMarkup(ship)}</strong>
       ${plotStatusBadgeMarkup(ship)}
       <p class="popup-copy">Next stop: ${destinationMarkup(ship.destination)}</p>
-      ${sailingBlock}
       <p class="popup-copy">Map position: ${formatShipPosition(ship)}</p>
       ${headingLine}
       <p class="popup-copy">Speed: ${formatSpeed(ship.speedKnots)}</p>
@@ -2155,8 +1902,6 @@ function getPortBounds(ports = currentSnapshot?.ports || []) {
 function clearSelectedShip({ updateUrl = true } = {}) {
   selectedShipMmsi = null;
   map.closePopup();
-  syncSailingOverlay(null);
-  clearSailingItineraryMarkers();
   if (currentSnapshot) {
     renderFleet(currentSnapshot.ships);
     syncTrails(currentSnapshot.ships);
@@ -2316,8 +2061,6 @@ function syncMap(ships) {
       marker.bindPopup(popupMarkup(ship));
       marker.on("click", () => {
         selectedShipMmsi = id;
-        syncSailingOverlay(ship);
-        syncSailingItinerary(ship);
         if (currentSnapshot) {
           renderFleet(currentSnapshot.ships);
           syncTrails(currentSnapshot.ships);
@@ -2349,12 +2092,6 @@ function syncMap(ships) {
 
   recordPositionTrails(ships);
   syncTrails(ships);
-
-  const selectedShip = selectedShipMmsi
-    ? ships.find((ship) => shipKey(ship) === selectedShipMmsi)
-    : null;
-  syncSailingOverlay(selectedShip || null);
-  syncSailingItinerary(selectedShip || null);
 
   applyMapLayerVisibility();
 
@@ -2579,7 +2316,6 @@ function mergeShips(previousShip, nextShip) {
     lastPort: nextShip.lastPort || previousShip.lastPort,
     lastPortDeparture: nextShip.lastPortDeparture || previousShip.lastPortDeparture,
     detailsUrl: nextShip.detailsUrl || previousShip.detailsUrl,
-    activeSailing: nextShip.activeSailing || previousShip.activeSailing || null
   };
 }
 
@@ -2645,26 +2381,7 @@ async function loadSnapshot() {
     throw new Error(`API returned ${response.status}`);
   }
 
-  let data = await response.json();
-  const shouldTryLiveRefresh =
-    !hasUsefulShipData(data) &&
-    (data?.connection?.cacheStatus === "miss" ||
-      data?.connection?.status === "awaiting_cache_seed");
-
-  if (shouldTryLiveRefresh) {
-    try {
-      const refreshResponse = await fetch("/api/refresh-ships");
-      if (refreshResponse.ok) {
-        const refreshed = await refreshResponse.json();
-        if (hasUsefulShipData(refreshed)) {
-          data = refreshed;
-        }
-      }
-    } catch {
-      // Keep the cache response when manual warming is unavailable or protected.
-    }
-  }
-
+  const data = await response.json();
   const merged = mergeSnapshots(currentSnapshot, data);
   persistSnapshot(merged);
   render(merged);
