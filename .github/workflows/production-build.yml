@@ -1,0 +1,19 @@
+name: Start Cloudflare production build
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Request a build of main
+        env:
+          BUILD_HOOK: ${{ secrets.DCL_PRODUCTION_BUILD_HOOK }}
+        run: |
+          curl --fail --silent --show-error --max-time 45 \
+            --request POST "$BUILD_HOOK" | jq -e '.success == true'

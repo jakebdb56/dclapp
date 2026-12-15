@@ -67,8 +67,10 @@ continue independently of DNS. Keep that endpoint enabled. Set the GitHub
 secret `DCL_PRODUCTION_UPLOAD_TOKEN` to the production Worker's `UPLOAD_TOKEN`.
 Use a different token and KV namespace for staging.
 
-Cloudflare Workers Builds watches `jakebdb56/dclapp` on `main`. Each push
-runs `npm test`, then `npx cf deploy --mode live` builds and deploys the
+Each push to `main` runs [the build workflow](.github/workflows/production-build.yml).
+It posts to the `github-main` deploy hook stored in the GitHub Actions secret
+`DCL_PRODUCTION_BUILD_HOOK`. A green workflow means Cloudflare accepted
+the request. Cloudflare Workers Builds then runs `npm test`, then `npx cf deploy --mode live` builds and deploys the
 production Worker and static assets if tests pass. Preview builds are disabled.
 Check **dcl-fleet-prod → Builds** in Cloudflare for deployment status.
 The scheduled GitHub Actions job only refreshes fleet data.
