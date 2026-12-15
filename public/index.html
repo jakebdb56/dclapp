@@ -79,9 +79,6 @@
           <div class="hero-copy-block">
             <p class="eyebrow">Disney Cruise Line</p>
             <h1>Fleet Tracker</h1>
-            <p class="hero-copy">
-              Follow the fleet in real time — live AIS when available, estimated positions when not.
-            </p>
           </div>
           <div class="hero-controls">
             <sl-button
@@ -93,39 +90,29 @@
               aria-label="Switch to dark mode"
               title="Toggle light and dark mode"
             >
-              Dark mode
+              ☾
             </sl-button>
             <div class="status-panel" aria-label="Data feed status">
             <div class="status-chip">
-              <span class="status-chip-label">Feed status</span>
+              <span class="status-chip-label">Fleet status</span>
               <strong id="feed-status">Loading</strong>
             </div>
             <div class="status-chip">
-              <span class="status-chip-label">Last update</span>
+              <span class="status-chip-label">Snapshot updated</span>
               <strong id="feed-updated">Waiting</strong>
             </div>
             </div>
           </div>
         </div>
-        <div class="hero-wave" aria-hidden="true">
-          <svg viewBox="0 0 1440 64" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              fill="currentColor"
-              d="M0 32C240 64 480 0 720 24S1200 56 1440 20V64H0V32Z"
-            />
-          </svg>
-        </div>
+        <img class="liner" src="/liner.svg" alt="" />
       </header>
 
       <main class="layout">
         <section class="panel panel-map is-active" data-view="map">
           <div class="map-toolbar">
-            <div>
-              <h2>Map</h2>
-              <p>Live AIS and estimated positions. Tap markers or a ship in the fleet drawer.</p>
-            </div>
             <div class="map-actions">
               <div class="map-actions-primary">
+                <sl-button id="view-all" variant="default" pill>All ships</sl-button>
                 <sl-button class="map-region-button" data-region="bahamas" variant="default" pill>
                   Bahamas
                 </sl-button>
@@ -147,9 +134,8 @@
                 >
                   Parks
                 </sl-button>
-                <sl-button id="view-all" variant="default" pill>View All</sl-button>
                 <details id="map-layers" class="map-layers">
-                  <summary class="map-action-button map-layers-trigger">Layers</summary>
+                  <summary class="map-action-button map-layers-trigger"><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Layers</summary>
                   <div class="map-layers-menu" role="group" aria-label="Map layers">
                     <label class="map-layer-option">
                       <input type="checkbox" data-layer="ships" checked />
@@ -164,7 +150,7 @@
                       Trails
                     </label>
                     <label class="map-layer-option">
-                      <input type="checkbox" data-layer="ports" checked />
+                      <input type="checkbox" data-layer="ports" />
                       DCL ports
                     </label>
                     <label class="map-layer-option">
@@ -178,7 +164,7 @@
                   </div>
                 </details>
                 <details id="region-more" class="region-more">
-                  <summary class="map-action-button region-more-trigger">More regions</summary>
+                  <summary class="map-action-button region-more-trigger">Regions</summary>
                   <div class="region-more-menu" role="menu">
                     <sl-button class="map-region-button region-more-item" data-region="bermudaCanada" variant="default" pill>
                       Bermuda & Canada
@@ -216,7 +202,7 @@
                 </details>
               </div>
               <sl-button id="fleet-toggle" variant="primary" pill aria-expanded="false" aria-controls="fleet-drawer">
-                Show fleet
+                Fleet details
               </sl-button>
             </div>
           </div>
@@ -225,36 +211,24 @@
             <sl-drawer
               id="fleet-drawer"
               class="fleet-drawer"
-              label="Fleet"
+              label="The fleet"
               placement="start"
               contained
               style="--size: min(390px, calc(100% - 1.5rem))"
             >
-              <p id="fleet-summary" class="fleet-summary">Checking vessel pages every minute...</p>
-              <div class="fleet-legend" aria-label="Map legend">
-                <ul class="fleet-legend-ships" id="fleet-legend-ships" aria-label="Ship marker colors"></ul>
-                <div class="fleet-legend-status">
-                  <span class="fleet-legend-item"
-                    ><span class="legend-swatch legend-swatch-live" aria-hidden="true"></span> Live AIS</span
-                  >
-                  <span class="fleet-legend-item"
-                    ><span class="legend-swatch legend-swatch-estimated" aria-hidden="true"></span> Estimated</span
-                  >
-                </div>
-              </div>
+              <p id="fleet-summary" class="fleet-summary">Loading positions…</p>
               <div id="ship-list" class="ship-list"></div>
             </sl-drawer>
           </div>
+          <nav id="ship-strip" aria-label="Find a ship"></nav>
         </section>
       </main>
       </div>
 
       <footer class="site-disclaimer" aria-label="Site disclaimer">
         <div>
-          <strong>Not an official Disney Cruise Line website.</strong>
-          <span>
-            This is a fun, fan-made project and is not affiliated with, endorsed by, or operated by Disney Cruise Line or The Walt Disney Company.
-          </span>
+          <strong>Unofficial fan project.</strong>
+          <span>Not affiliated with or endorsed by Disney Cruise Line or The Walt Disney Company.</span>
         </div>
         <sl-button id="about-open" variant="primary" pill>About</sl-button>
       </footer>
@@ -282,14 +256,6 @@
       src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
       crossorigin=""
     ></script>
-    <script type="module" src="/app.js?v=shoelace-cdn-1"></script>
-    <script>
-      window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
-    </script>
-    <script defer src="/_vercel/insights/script.js"></script>
-    <script>
-      window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
-    </script>
-    <script defer src="/_vercel/speed-insights/script.js"></script>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>

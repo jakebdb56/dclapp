@@ -1,3 +1,4 @@
+import { mapTile } from "./lib/map-tiles.js";
 import { DISNEY_SHIPS, mergeShipSnapshots } from "./lib/disney-cruise-data.js";
 import { snapshotForResponse } from "./lib/snapshot-service.js";
 
@@ -38,6 +39,7 @@ async function upload(request, env) {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/api/tiles/")) return mapTile(request, env);
     if (pathname !== "/api/ships") return new Response("Not found", { status: 404 });
     try {
       if (request.method === "PUT") return await upload(request, env);

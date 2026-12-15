@@ -7,12 +7,12 @@ try {
 }
 
 const shipList = document.querySelector("#ship-list");
+const shipStrip = document.querySelector("#ship-strip");
 const fleetSummary = document.querySelector("#fleet-summary");
 const feedStatus = document.querySelector("#feed-status");
 const feedUpdated = document.querySelector("#feed-updated");
 const fleetDrawer = document.querySelector("#fleet-drawer");
 const fleetToggle = document.querySelector("#fleet-toggle");
-const fleetLegendShips = document.querySelector("#fleet-legend-ships");
 const mapToolbar = document.querySelector(".map-toolbar");
 const viewAllButton = document.querySelector("#view-all");
 const regionMoreMenu = document.querySelector("#region-more");
@@ -32,16 +32,6 @@ const LEGACY_MAP_THEME_STORAGE_KEY = "dcl-tracker-map-theme";
 const VALID_COLOR_SCHEMES = new Set(["light", "dark"]);
 const TRAIL_MAX_POINTS = 48;
 const TRAIL_MIN_DISTANCE_DEGREES = 0.002;
-const MAP_TILE_THEMES = {
-  light: {
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-    label: "Day map"
-  },
-  dark: {
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    label: "Night map"
-  }
-};
 const SHIP_MARKER_SIZE = [48, 34];
 const PARK_MARKER_SIZE = [38, 46];
 const WATER_WAVE_MARKER_SIZE = [44, 26];
@@ -496,6 +486,9 @@ const WATER_WAVE_POINTS = [
 
 const map = L.map("map", {
   zoomControl: true,
+  maxZoom: 19,
+  zoomSnap: 0.25,
+  zoomAnimation: false,
   worldCopyJump: true
 }).setView([25.7617, -80.1918], 3);
 
@@ -503,17 +496,37 @@ map.createPane("waterDecorPane");
 map.getPane("waterDecorPane").style.zIndex = 350;
 map.getPane("waterDecorPane").style.pointerEvents = "none";
 
-const tileAttribution =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, &copy; <a href="https://carto.com/attributions">CARTO</a>';
-let currentMapTheme = "light";
-let baseTileLayer = L.tileLayer(MAP_TILE_THEMES.light.url, {
-  maxZoom: 20,
-  subdomains: "abcd",
-  attribution: tileAttribution
-}).addTo(map);
+const osmCredit = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+let basemap;
+let fallbackMap = false;
+
+function setBasemap(theme) {
+  const style = fallbackMap ? "osm" : theme;
+  if (document.documentElement.dataset.basemap === style) return;
+  document.documentElement.dataset.basemap = style;
+  if (basemap) map.removeLayer(basemap);
+  const layer = L.tileLayer(fallbackMap
+    ? "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    : `/api/tiles/${theme}/{z}/{x}/{y}.png`, {
+    maxZoom: 19,
+    attribution: fallbackMap ? osmCredit : osmCredit + ', &copy; <a href="https://carto.com/attributions">CARTO</a>'
+  });
+  basemap = layer;
+  if (!fallbackMap) {
+    let failures = 0;
+    layer.on("tileerror", () => {
+      if (basemap === layer && ++failures >= 2) {
+        fallbackMap = true;
+        setBasemap(theme);
+      }
+    });
+  }
+  layer.addTo(map);
+}
 
 const shipMarkersLayer = L.markerClusterGroup({
   showCoverageOnHover: false,
+  animate: false,
   spiderfyOnMaxZoom: true,
   zoomToBoundsOnClick: true,
   maxClusterRadius: 52,
@@ -538,7 +551,7 @@ const mapLayers = {
   ships: true,
   routes: true,
   trails: true,
-  ports: true,
+  ports: false,
   parks: false,
   waves: !window.matchMedia("(max-width: 700px)").matches
 };
@@ -582,7 +595,7 @@ toggleButtons.forEach((button) => {
 
 function setFleetDrawerOpen(isOpen) {
   fleetDrawer.open = isOpen;
-  fleetToggle.textContent = isOpen ? "Hide fleet" : "Show fleet";
+  fleetToggle.textContent = isOpen ? "Hide fleet" : "Fleet details";
   fleetToggle.setAttribute("aria-expanded", String(isOpen));
 }
 
@@ -595,6 +608,7 @@ fleetDrawer.addEventListener("sl-after-show", () => {
 });
 
 fleetDrawer.addEventListener("sl-after-hide", () => {
+  if (!fleetDrawer.open) setFleetDrawerOpen(false);
   setTimeout(() => map.invalidateSize(), 180);
 });
 
@@ -613,6 +627,34 @@ regionButtons.forEach((button) => {
   button.addEventListener("click", () => {
     handleRegionButtonClick(button);
   });
+});
+
+const compactRegions = window.matchMedia("(max-width: 940px)");
+const shortcuts = [...document.querySelectorAll(".map-actions-primary > .map-region-button")];
+function placeRegionShortcuts() {
+  if (compactRegions.matches) {
+    regionMoreMenu.querySelector(".region-more-menu").prepend(...shortcuts);
+  } else {
+    viewAllButton.after(...shortcuts);
+  }
+  regionMoreMenu.querySelector("summary").textContent = compactRegions.matches ? "Regions" : "More regions";
+}
+placeRegionShortcuts();
+compactRegions.addEventListener("change", placeRegionShortcuts);
+
+document.addEventListener("click", event => {
+  for (const menu of [mapLayersMenu, regionMoreMenu]) {
+    if (!menu.contains(event.target)) menu.open = false;
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  for (const menu of [mapLayersMenu, regionMoreMenu]) {
+    if (menu.open) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
+  }
 });
 
 if (regionMoreMenu) {
@@ -763,29 +805,11 @@ function readColorScheme() {
 
 function setColorScheme(scheme, { updateUrl = true, persist = true } = {}) {
   const nextScheme = VALID_COLOR_SCHEMES.has(scheme) ? scheme : "light";
-  if (nextScheme === currentMapTheme && baseTileLayer) {
-    document.documentElement.dataset.colorScheme = nextScheme;
-    document.documentElement.dataset.mapTheme = nextScheme;
-    document.documentElement.classList.toggle("sl-theme-dark", nextScheme === "dark");
-    syncColorSchemeToggle();
-    return;
-  }
-
-  currentMapTheme = nextScheme;
   document.documentElement.dataset.colorScheme = nextScheme;
   document.documentElement.dataset.mapTheme = nextScheme;
+  setBasemap(nextScheme);
   document.documentElement.classList.toggle("sl-theme-dark", nextScheme === "dark");
   syncColorSchemeToggle();
-
-  if (baseTileLayer) {
-    map.removeLayer(baseTileLayer);
-  }
-
-  baseTileLayer = L.tileLayer(MAP_TILE_THEMES[nextScheme].url, {
-    maxZoom: 20,
-    subdomains: "abcd",
-    attribution: tileAttribution
-  }).addTo(map);
 
   if (persist) {
     try {
@@ -806,7 +830,7 @@ function syncColorSchemeToggle() {
   }
 
   const isDark = readColorScheme() === "dark";
-  colorSchemeToggle.textContent = isDark ? "Light mode" : "Dark mode";
+  colorSchemeToggle.textContent = isDark ? "☀" : "☾";
   colorSchemeToggle.setAttribute("aria-pressed", String(isDark));
   colorSchemeToggle.setAttribute(
     "aria-label",
@@ -984,6 +1008,7 @@ function handleRegionButtonClick(button) {
 
   if (regionKey === "parks") {
     toggleDisneyParks();
+    regionMoreMenu.open = false;
     return;
   }
 
@@ -997,29 +1022,6 @@ function handleRegionButtonClick(button) {
   if (regionMoreMenu?.open) {
     regionMoreMenu.open = false;
   }
-}
-
-function renderFleetLegend(ships = currentSnapshot?.ships || []) {
-  if (!fleetLegendShips) {
-    return;
-  }
-
-  const legendShips = sortShipsByFleetAge(ships);
-  fleetLegendShips.innerHTML = legendShips
-    .map((ship) => {
-      const style = getShipStyle(ship);
-      return `
-        <li>
-          <span
-            class="legend-ship-swatch"
-            style="--ship-hull: ${style.hull}; --ship-keel: ${style.keel}"
-            aria-hidden="true"
-          ></span>
-          <span>${escapeHtml(style.code)} ${escapeHtml(style.name)}</span>
-        </li>
-      `;
-    })
-    .join("");
 }
 
 function normalizeDestination(value) {
@@ -1169,7 +1171,7 @@ function formatFleetPlotSummary(ships) {
   }
 
   const detail = [
-    counts.live ? `${counts.live} live` : null,
+    counts.live ? `${counts.live} reported` : null,
     counts.estimated ? `${counts.estimated} estimated` : null
   ]
     .filter(Boolean)
@@ -1197,7 +1199,7 @@ function formatShipPosition(ship) {
 
 function plotStatusLabel(plotStatus) {
   if (plotStatus === "live") {
-    return "Live AIS";
+    return "Reported";
   }
   if (plotStatus === "estimated") {
     return "Estimated";
@@ -1231,7 +1233,7 @@ function setRegionButtonActive(button, isActive) {
 function shipFocusAriaLabel(ship) {
   const plotStatus = getPlotStatus(ship);
   if (plotStatus === "live") {
-    return `Show live position for ${ship.name} on the map`;
+    return `Show reported position for ${ship.name} on the map`;
   }
   if (plotStatus === "estimated") {
     return `Show estimated position for ${ship.name} on the map`;
@@ -1242,7 +1244,7 @@ function shipFocusAriaLabel(ship) {
 function shipCardActionCopy(ship) {
   const plotStatus = getPlotStatus(ship);
   if (plotStatus === "live") {
-    return "Tap to zoom to live position";
+    return "Show on map →";
   }
   if (plotStatus === "estimated") {
     return "Tap to zoom to estimated position";
@@ -1556,9 +1558,39 @@ function shipNameMarkup(ship) {
     : shipName;
 }
 
+shipStrip.addEventListener("click", event => {
+  const button = event.target.closest("button[data-id]");
+  if (button) focusShipOnMap(button.dataset.id);
+});
+
+function renderShipStrip(ships) {
+  const ordered = sortShipsByFleetAge(ships);
+  const ids = ordered.map(shipKey).join(",");
+  if (shipStrip.dataset.ids !== ids) {
+    shipStrip.dataset.ids = ids;
+    shipStrip.replaceChildren(...ordered.map(ship => {
+      const button = document.createElement("button");
+      button.dataset.id = shipKey(ship);
+      const name = document.createElement("strong");
+      name.textContent = ship.name.replace(/^Disney /, "");
+      button.append(name, document.createElement("span"));
+      return button;
+    }));
+  }
+  ordered.forEach((ship, index) => {
+    const button = shipStrip.children[index];
+    const status = getPlotStatus(ship);
+    button.setAttribute("aria-label", shipFocusAriaLabel(ship));
+    button.setAttribute("aria-pressed", String(selectedShipMmsi === shipKey(ship)));
+    button.disabled = status === "none";
+    button.lastElementChild.textContent = status === "live" ? formatSpeed(ship.speedKnots) : plotStatusLabel(status);
+    button.title = ship.name + " · " + formatTime(ship.lastSeen);
+  });
+}
+
 function renderFleet(ships) {
+  renderShipStrip(ships);
   fleetSummary.textContent = formatFleetPlotSummary(ships);
-  renderFleetLegend(ships);
 
   if (!ships.length) {
     shipList.innerHTML = `<sl-alert variant="neutral" open>No ships are configured.</sl-alert>`;
@@ -1612,7 +1644,7 @@ function renderFleet(ships) {
             </div>
             <div class="ship-metric">
               <span>Next destination</span>
-              <strong>${ship.destination || "Not reported"}</strong>
+              <strong>${escapeHtml(ship.destination || "Not reported")}</strong>
             </div>
             <div class="ship-metric">
               <span>Speed</span>
@@ -1625,7 +1657,7 @@ function renderFleet(ships) {
           </div>
 
           <p class="ship-meta">
-            Last Report: ${formatTime(ship.lastSeen)}
+            Last report: ${formatTime(ship.lastSeen)}
           </p>
           <p class="ship-card-action">${shipCardActionCopy(ship)}</p>
         </sl-card>
@@ -1655,12 +1687,15 @@ function focusShipOnMap(mmsi, { updateUrl = true } = {}) {
   }
 
   setActiveView("map");
-  if (window.matchMedia("(max-width: 700px)").matches) {
-    setFleetDrawerOpen(false);
+  setFleetDrawerOpen(false);
+  if (!mapLayers.ships) {
+    mapLayers.ships = true;
+    syncLayerToggleInputs();
+    applyMapLayerVisibility();
   }
-  map.flyTo([coordinate.latitude, coordinate.longitude], Math.max(map.getZoom(), 8), {
-    duration: 0.8
-  });
+  clearActiveRegionButtons();
+  map.stop();
+  map.setView([coordinate.latitude, coordinate.longitude], Math.max(map.getZoom(), 8), { animate: false });
   marker.openPopup();
 
   if (updateUrl) {
@@ -1925,10 +1960,7 @@ function fitRegionOnMap(bounds, options = {}) {
 }
 
 function fitAllShipsOnMap(ships) {
-  const bounds = [
-    ...(getPlottedShipBounds(ships) || []),
-    ...(getPortBounds(currentSnapshot?.ports) || [])
-  ];
+  const bounds = getPlottedShipBounds(ships) || getPortBounds() || [];
   if (!bounds.length) {
     return false;
   }
@@ -1951,10 +1983,10 @@ function syncPorts(ports = []) {
     let marker = dclPortMarkers.get(port.id);
     if (!marker) {
       marker = L.circleMarker([port.latitude, port.longitude], {
-        radius: 6,
-        color: "#7b251f",
-        weight: 2,
-        fillColor: "#d94f3d",
+        radius: 4,
+        color: "#ffffff",
+        weight: 1.5,
+        fillColor: "#095a88",
         fillOpacity: 0.9
       }).addTo(dclPortsLayer);
       dclPortMarkers.set(port.id, marker);
@@ -2054,6 +2086,7 @@ function syncMap(ships) {
     let marker = markers.get(id);
     if (!marker) {
       marker = L.marker([markerCoordinate.latitude, markerCoordinate.longitude], {
+        title: ship.name,
         icon: shipMarkerIcon(plotStatus)
       }).addTo(shipMarkersLayer);
 
@@ -2108,10 +2141,7 @@ function syncMap(ships) {
     }
   }
 
-  const bounds = [
-    ...(getPlottedShipBounds(ships) || []),
-    ...(getPortBounds(currentSnapshot?.ports) || [])
-  ];
+  const bounds = getPlottedShipBounds(ships) || getPortBounds() || [];
   if (bounds.length) {
     if (!hasFitMap) {
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 5 });
@@ -2235,10 +2265,11 @@ function syncShipRoute(ship, options = {}) {
 
 function render(data) {
   const { connection, ships, ports = [] } = data;
-  const cacheStatus = connection.cacheStatus ? ` (${connection.cacheStatus.replace(/-/g, " ")})` : "";
-  const portStatus = ports.length ? ` • ${ports.length} DCL ports` : "";
-  feedStatus.textContent = `${connection.status.replace(/_/g, " ")}${cacheStatus}`;
-  feedUpdated.textContent = `${formatTime(connection.lastEventAt)}${portStatus}`;
+  const counts = countPlotStatuses(ships);
+  feedStatus.textContent = counts.live + counts.estimated + " of " + ships.length + " ships mapped";
+  const stale = connection.cacheStatus === "stale";
+  feedUpdated.textContent = (stale ? "Stale · " : "") + formatTime(connection.lastEventAt);
+  feedUpdated.classList.toggle("stale", stale);
   renderFleet(ships);
   if (parksVisible) {
     syncDisneyParks();
@@ -2391,7 +2422,7 @@ async function refreshSnapshot() {
   try {
     await loadSnapshot();
   } catch (error) {
-    feedStatus.textContent = "refresh failed";
+    feedStatus.textContent = "Refresh failed";
     shipList.innerHTML = `<sl-alert variant="danger" open>Unable to load fleet data. ${escapeHtml(error.message)}</sl-alert>`;
   } finally {
     scheduleNextRefresh();
