@@ -1,2 +1,10 @@
 .env
 .codex/
+
+node_modules/
+.dev.vars*
+.env.*
+!.env.example
+.cloudflare/
+.wrangler/
+dist/
