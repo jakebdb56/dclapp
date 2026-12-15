@@ -79,6 +79,7 @@
           <div class="hero-copy-block">
             <p class="eyebrow">Disney Cruise Line</p>
             <h1>Fleet Tracker</h1>
+            <button class="about-link" data-about-open aria-haspopup="dialog">Unofficial fan project</button>
           </div>
           <div class="hero-controls">
             <sl-button
@@ -150,7 +151,7 @@
                       Trails
                     </label>
                     <label class="map-layer-option">
-                      <input type="checkbox" data-layer="ports" />
+                      <input type="checkbox" data-layer="ports" checked />
                       DCL ports
                     </label>
                     <label class="map-layer-option">
@@ -228,18 +229,19 @@
       <footer class="site-disclaimer" aria-label="Site disclaimer">
         <div>
           <strong>Unofficial fan project.</strong>
+          Built for fun by <a href="https://jakebrown.info/">Jake Brown</a>.
           <span>Not affiliated with or endorsed by Disney Cruise Line or The Walt Disney Company.</span>
         </div>
-        <sl-button id="about-open" variant="primary" pill>About</sl-button>
+        <sl-button id="about-open" data-about-open variant="primary" pill>About</sl-button>
       </footer>
     </div>
 
     <sl-dialog id="about-dialog" label="About this project" class="about-dialog">
-      <p class="eyebrow about-eyebrow">Fan project</p>
+      <p class="eyebrow about-eyebrow">Unofficial fan project</p>
       <h2 id="about-title" class="about-title">Built for fun by Jake Brown</h2>
       <p>
-        This tracker is simply a passion project by Jake Brown. It was made for fun, curiosity, and cruise-day
-        daydreaming only.
+        I built this map for fun so I could see where the Disney ships are sailing and daydream about my next cruise.
+        You can find me at <a href="https://jakebrown.info/">jakebrown.info</a>.
       </p>
       <p>
         It is not an official Disney website and is not affiliated with, endorsed by, or operated by Disney Cruise Line

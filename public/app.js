@@ -22,7 +22,7 @@ const layerToggleInputs = Array.from(document.querySelectorAll("[data-layer]"));
 const regionButtons = Array.from(document.querySelectorAll("[data-region]"));
 const toggleButtons = Array.from(document.querySelectorAll(".toggle-button"));
 const panels = Array.from(document.querySelectorAll("[data-view]"));
-const aboutOpen = document.querySelector("#about-open");
+const aboutButtons = document.querySelectorAll("[data-about-open]");
 const aboutDialog = document.querySelector("#about-dialog");
 const POLL_INTERVAL_MS = 60000;
 const COLD_START_RETRY_MS = 15000;
@@ -551,7 +551,7 @@ const mapLayers = {
   ships: true,
   routes: true,
   trails: true,
-  ports: false,
+  ports: true,
   parks: false,
   waves: !window.matchMedia("(max-width: 700px)").matches
 };
@@ -707,9 +707,9 @@ if (colorSchemeToggle) {
   });
 }
 
-aboutOpen.addEventListener("click", () => {
-  aboutDialog.show();
-});
+for (const button of aboutButtons) {
+  button.addEventListener("click", () => aboutDialog.show());
+}
 
 function updateMapToolbarHeight() {
   document.documentElement.style.setProperty("--map-toolbar-height", `${mapToolbar.offsetHeight}px`);
@@ -1983,7 +1983,7 @@ function syncPorts(ports = []) {
     let marker = dclPortMarkers.get(port.id);
     if (!marker) {
       marker = L.circleMarker([port.latitude, port.longitude], {
-        radius: 4,
+        radius: 5,
         color: "#ffffff",
         weight: 1.5,
         fillColor: "#095a88",
