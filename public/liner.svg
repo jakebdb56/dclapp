@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 124" fill="none">
+  <defs>
+    <linearGradient id="sea"><stop stop-color="#59d3ed" stop-opacity="0"/><stop offset=".48" stop-color="#59d3ed"/><stop offset="1" stop-color="#59d3ed" stop-opacity="0"/></linearGradient>
+    <linearGradient id="hull" x2="0" y2="1"><stop stop-color="#153b6a"/><stop offset="1" stop-color="#061832"/></linearGradient>
+    <pattern id="cabins" width="7" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="3" rx=".6" fill="#214776"/></pattern>
+    <pattern id="boats" width="20" height="7" patternUnits="userSpaceOnUse"><rect width="17" height="6" rx="3" fill="#ffbc3c"/></pattern>
+    <g id="stack"><path d="M0 0h26l-6-24-24 2z" fill="#ed3847"/><path d="M-4-22l24-2 1 5-24 2z" fill="#071937"/><path d="M-3-16l24-2" stroke="white"/><circle cx="10" cy="-9" r="3" fill="#ffda82"/></g>
+    <path id="star" d="M0-6 1-1 5 0 1 1 0 6-1 1-5 0-1-1z" fill="#ffe09a"/>
+  </defs>
+  <circle cx="327" cy="91" r="61" fill="#ffc76c" opacity=".18"/>
+  <circle cx="327" cy="91" r="51" fill="#ffd286"/>
+  <path d="M21 94h460M67 99h395" stroke="url(#sea)" stroke-width="2"/>
+  <path d="M75 69h34l12-5h26M361 57h29l8 4h35" stroke="#85c6e0" opacity=".55" stroke-linecap="round"/>
+  <g fill="#fff" opacity=".8"><circle cx="85" cy="46" r="1"/><circle cx="174" cy="19" r="1.3"/><circle cx="299" cy="12" r="1"/><circle cx="435" cy="75" r="1"/><circle cx="213" cy="27" r=".9"/></g>
+  <use href="#star" x="124" y="37"/><use href="#star" x="392" y="26"/><use href="#star" x="258" y="16"/>
+  <g transform="translate(108 0)">
+    <use href="#stack" x="69" y="60"/><use href="#stack" x="149" y="58"/>
+    <path d="M206 55V26m-13 30 13-30 16 37M43 64V39l16 22" stroke="#d6eaff" stroke-width="1"/>
+    <path d="M206 26l-15 3 15 3" fill="#ed3847"/>
+    <g fill="white"><circle cx="124" cy="53" r="6"/><circle cx="180" cy="53" r="5"/><path d="M12 84V73h12v-7h16v-6h17v-5h140v-4h16l6 7h11l-5 6v9h22v11z"/></g>
+    <path d="M30 77V66h17v-6h166v3h9v14z" fill="url(#cabins)"/>
+    <path d="M197 55h16l4 3h-20M54 55h129v2H54" fill="#5a8ead"/>
+    <path d="M43 77h151v7H43z" fill="url(#boats)"/>
+    <path d="M0 80q182 14 274-13l-24 36H24Q9 98 0 80" fill="url(#hull)" stroke="#fff" stroke-width="1.6"/>
+    <path d="M9 86q165 11 254-11" stroke="#eebd58" stroke-width="2"/>
+    <path d="M31 94q117 7 207-7" stroke="#fff1b3" stroke-dasharray="2 5" stroke-width="2"/>
+    <path d="M15 98q163 8 243-7l-8 12H24z" fill="#d8394a"/>
+  </g>
+  <path d="M0 100q59-8 111 1t112 1 110-2 97-1 90-1v26H0" fill="#082c59"/>
+  <path d="M0 100q59-8 111 1t112 1 110-2 97-1 90-1M40 111q68-4 109 1t118-2 101 0 120-3" stroke="url(#sea)" stroke-width="2"/>
+</svg>

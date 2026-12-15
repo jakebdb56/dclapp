@@ -7,7 +7,11 @@ export default defineConfig({
     compatibilityDate: "2026-12-01",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint,
-    env: { FLEET: bindings.kv(), UPLOAD_TOKEN: bindings.secret() },
+    env: {
+      FLEET: bindings.kv(),
+      UPLOAD_TOKEN: bindings.secret(),
+      CARTO_BASEMAPS_KEY: bindings.secret()
+    },
     assets: { runWorkerFirst: ["/api/*"] }
   }
 });

@@ -46,3 +46,20 @@ test("KV keeps the latest fleet and rejects empty, invalid or older updates", as
   assert.equal(result.ships[0].latitude, 28);
   assert.equal(result.ships[1].latitude, 25);
 });
+
+test("tile requests stay on the tracker and accept only supported tile coordinates", async t => {
+  const tile = (path, headers = {}) => worker.fetch(
+    new Request("https://example.org/api/tiles/" + path, { headers }),
+    { CARTO_BASEMAPS_KEY: "test-key" }
+  );
+  const headers = { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "image" };
+  assert.equal((await tile("light/1/1/1.png")).status, 403);
+  assert.equal((await tile("light/1/2/1.png", headers)).status, 404);
+  assert.equal((await tile("other/1/0/0.png", headers)).status, 404);
+  const upstream = t.mock.method(globalThis, "fetch", async () =>
+    new Response("test", { headers: { "Content-Type": "image/png", "X-Private": "secret" } }));
+  const result = await tile("dark/1/1/1.png", headers);
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("X-Private"), null);
+  assert.equal(upstream.mock.calls[0].arguments[0], "https://basemaps.cartocdn.com/dark_all/1/1/1.png?key=test-key");
+});

@@ -103,3 +103,12 @@ The last-seen field comes from vessel details and may differ from the map fix ti
 On December 15, 2026, the local Worker returned eight positions while a
 Cloudflare preview timed out for every ship, including with 12-second
 map requests in groups of three. Collect outside the Worker.
+
+## Map styling
+
+Set `CARTO_BASEMAPS_KEY` in the ignored local `.dev.vars` and as a Worker
+secret. The tracker requests Voyager and Dark Matter tiles through the
+same-origin Worker route. Only the Worker sends the key to CARTO. Without
+a working binding, the tracker falls back to OpenStreetMap after two tile
+errors. Keep the map credits visible. Tile requests count toward Worker
+usage. Ports can be enabled under Layers.
