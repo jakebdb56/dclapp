@@ -1,9 +1,9 @@
 import { bindings, defineConfig } from "cf/config";
 import * as entrypoint from "./worker.js" with { type: "cf-worker" };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   worker: {
-    name: "dcl-tracker-staging",
+    name: mode === "live" ? "dcl-fleet-prod" : "dcl-tracker-staging",
     compatibilityDate: "2026-12-01",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint,
@@ -14,4 +14,4 @@ export default defineConfig({
     },
     assets: { runWorkerFirst: ["/api/*"] }
   }
-});
+}));
