@@ -164,8 +164,7 @@ body {
 .status-chip-label { display: none; }
 .status-chip:last-child strong { font-weight: 400; color: #d6edff; }
 .status-chip:last-child strong::before { content: "Updated "; }
-.status-chip:last-child strong.stale { color: #ffdc92; }
-.status-chip:last-child strong.stale::before { content: ""; }
+.status-chip[hidden] { display: none; }
 .color-scheme-toggle { order: 1; }
 .color-scheme-toggle::part(base) {
   background: #ffffff0b;
