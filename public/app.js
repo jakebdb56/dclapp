@@ -2267,9 +2267,8 @@ function render(data) {
   const { connection, ships, ports = [] } = data;
   const counts = countPlotStatuses(ships);
   feedStatus.textContent = counts.live + counts.estimated + " of " + ships.length + " ships mapped";
-  const stale = connection.cacheStatus === "stale";
-  feedUpdated.textContent = (stale ? "Stale · " : "") + formatTime(connection.lastEventAt);
-  feedUpdated.classList.toggle("stale", stale);
+  feedUpdated.parentElement.hidden = connection.cacheStatus === "stale";
+  feedUpdated.textContent = formatTime(connection.lastEventAt);
   renderFleet(ships);
   if (parksVisible) {
     syncDisneyParks();
