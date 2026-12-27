@@ -1,86 +1,117 @@
-# Disney Cruise Tracker
+<p align="center">
+  <img src="public/liner.svg" width="420" alt="Cruise ship sailing at sunset">
+</p>
 
-Mobile-friendly web app for tracking Disney Cruise Line ships with AIS position data scraped from VesselFinder detail pages.
+<h1 align="center">Disney Cruise Tracker</h1>
 
-## What it does
+<p align="center">
+  Explore the latest reported positions of eight Disney Cruise Line ships on one interactive map.
+</p>
 
-- Lists Disney Cruise Line ships in a mobile-friendly card layout
-- Shows each ship's most recent reported latitude and longitude
-- Displays the next reported destination and ETA when AIS data is available
-- Scrapes VesselFinder detail pages for every configured Disney Cruise Line ship
-- Renders ship markers on a live map
-- Collects positions in GitHub Actions and serves the latest snapshot from Cloudflare KV
+<p align="center">
+  <a href="https://thinkery.tech/"><strong>Open the map</strong></a> ·
+  <a href="https://thinkery.tech/?ship=311001098">Find Disney Wish</a> ·
+  <a href="https://thinkery.tech/api/ships">Fleet JSON</a>
+</p>
 
-## Included ships
+## Explore the fleet
 
-- Disney Magic
-- Disney Wonder
-- Disney Dream
-- Disney Fantasy
-- Disney Wish
-- Disney Treasure
-- Disney Destiny
-- Disney Adventure
+Select a ship to see its coordinates, speed, heading, destination and ETA when available. Copy the address bar link to share the selected ship, or jump straight to a region like [Alaska](https://thinkery.tech/?region=alaska) or the [Caribbean](https://thinkery.tech/?region=caribbean).
 
-## Cloudflare local development
+Open **Layers** to show ports, routes, trails, Disney parks and waves. The app draws routes toward a destination and builds trails from positions observed while the page is open. Reloading clears the trails.
 
-Use Node 24.24.0 (see `.nvmrc`). Run `npm ci`, then `npm run dev`
-and open the local URL printed by Vite. No Cloudflare login is required.
-Run `npm test` and `npm run build` to check the Worker and build the
-static assets under `.cloudflare/output/`. Building does not deploy.
+| Fleet order 1–4 | Fleet order 5–8 |
+| --- | --- |
+| [Disney Magic](https://thinkery.tech/?ship=308516000) | [Disney Wish](https://thinkery.tech/?ship=311001098) |
+| [Disney Wonder](https://thinkery.tech/?ship=308457000) | [Disney Treasure](https://thinkery.tech/?ship=311001221) |
+| [Disney Dream](https://thinkery.tech/?ship=311042900) | [Disney Destiny](https://thinkery.tech/?ship=311001540) |
+| [Disney Fantasy](https://thinkery.tech/?ship=311058700) | [Disney Adventure](https://thinkery.tech/?ship=311000934) |
 
-For local writes, generate a random local-only UPLOAD_TOKEN in the ignored
-`.dev.vars` before starting Vite. Run the following from another terminal
-using the port printed by Vite.
+## Run locally
 
-```bash
-FLEET_URL=http://127.0.0.1:5173/api/ships node --env-file=.dev.vars lib/publish-fleet.js
+Use Node.js 24.24.0, pinned in [`.nvmrc`](.nvmrc). The development server runs the Worker and serves the frontend locally without a Cloudflare login.
+
+```sh
+git clone https://github.com/jakebdb56/dclapp.git
+cd dclapp
+nvm use
+npm ci
+npm run dev
 ```
 
-## Cloudflare staging
+Open the URL printed by Vite. **The first run starts with an empty fleet.** The local Worker has its own KV store. It returns `awaiting_cache_seed` until the first upload.
 
-The staging Worker serves public GET requests at [the fleet API](https://dcl-tracker-staging.jakeeverettbrown.workers.dev/api/ships).
-Pushes to `codex/cloudflare-dev` run the staging fleet workflow, which sends a
-single authenticated PUT using the repository secret `DCL_STAGING_UPLOAD_TOKEN`.
-This must match the staging Worker secret `UPLOAD_TOKEN`. Pushes refresh data
-only. Worker code is deployed separately. There is no scheduled staging job.
+### Load ship positions
 
-The FLEET KV namespace stores one fleet snapshot for up to seven days.
-Uploads with zero positions are rejected. Data older than 30 minutes is marked
-stale. Browser trails are in memory only. Voyage identification is disabled.
+1. From the repo root, create a local upload token. Skip this step if your ignored `.dev.vars` already contains `UPLOAD_TOKEN`.
 
-## Production
+   ```sh
+   node -e "console.log('UPLOAD_TOKEN=' + crypto.randomUUID())" >> .dev.vars
+   ```
 
-The live Worker is `dcl-fleet-prod`. Its routes cover `thinkery.tech/*` and
-`www.thinkery.tech/*`. Keep both DNS records proxied after cutover.
-The www and HTTP routes redirect to the HTTPS apex, preserving ship links.
+2. Restart `npm run dev` so the Worker picks up the token. In another terminal, run the collector from the repo root. Replace `5173` if Vite chose a different port.
 
-The [production workflow](.github/workflows/production-fleet.yml) runs on main
-pushes, manual dispatch and at minutes 07, 22, 37 and 52 of each UTC hour.
-GitHub can delay jobs or disable schedules on inactive public repositories.
-Check the Actions tab and the timestamp in [the feed](https://thinkery.tech/api/ships)
-if the tracker shows stale data. Re-enable or manually dispatch the production
-workflow if necessary. A new snapshot does not guarantee a new fix for each ship.
+   ```sh
+   FLEET_URL=http://127.0.0.1:5173/api/ships node --env-file=.dev.vars lib/publish-fleet.js
+   ```
 
-The workflow writes to the production workers.dev endpoint so refreshes
-continue independently of DNS. Keep that endpoint enabled. Set the GitHub
-secret `DCL_PRODUCTION_UPLOAD_TOKEN` to the production Worker's `UPLOAD_TOKEN`.
-Use a different token and KV namespace for staging.
+3. Reload the map. Run the same command whenever you want a fresh local snapshot.
 
-Each push to `main` runs [the build workflow](.github/workflows/production-build.yml).
-It posts to the `github-main` deploy hook stored in the GitHub Actions secret
-`DCL_PRODUCTION_BUILD_HOOK`. A green workflow means Cloudflare accepted
-the request. Cloudflare Workers Builds then runs `npm test`, then `npx cf deploy --mode live` builds and deploys the
-production Worker and static assets if tests pass. Preview builds are disabled.
-Check **dcl-fleet-prod → Builds** in Cloudflare for deployment status.
-The scheduled GitHub Actions job only refreshes fleet data.
-Cloudflare builds inherit the existing production KV binding and Worker
-secrets. Do not upload local secrets files to GitHub.
+For Voyager and Dark Matter tiles, add `CARTO_BASEMAPS_KEY` to `.dev.vars`. Vite may warn about a missing key. The map switches to OpenStreetMap after two tile errors.
 
-For a manual deployment, keep production secrets in ignored
-`.dev.vars.live` and staging secrets in ignored `.dev.vars`. Each file
-contains only `UPLOAD_TOKEN` and `CARTO_BASEMAPS_KEY`. With the Cloudflare CLI
-authenticated, verify the target and bindings before deploying.
+### Check your changes
+
+| Command | What it checks |
+| --- | --- |
+| `npm test` | Runs the Node.js test suite. |
+| `npm run build` | Builds the Worker and static assets in `.cloudflare/output/` without deploying. |
+| `npm run check:collection` | Queries VesselFinder directly. Exits nonzero if any ship lacks a position. |
+
+## How fresh is the map?
+
+[GitHub Actions](.github/workflows/production-fleet.yml) collects AIS reports from VesselFinder and port information from Disney Cruise Line at **07, 22, 37 and 52 minutes past each UTC hour**. Jobs can start late. The [publisher](lib/publish-fleet.js) sends one snapshot to the [Cloudflare Worker](worker.js), which stores it in KV under `fleet:latest` for up to seven days.
+
+The [fleet API](https://thinkery.tech/api/ships) reports freshness in `connection.cacheStatus`.
+
+| Status | Meaning |
+| --- | --- |
+| `hit` | The fleet snapshot is at most 30 minutes old. Individual positions may be older. |
+| `stale` | The Worker serves the last snapshot and the map hides the fleet update time. |
+| `miss` | No snapshot is available. The API returns the ship list with empty positions and fallback ports. |
+
+Check `connection.lastEventAt` for the fleet update time. A ship’s `lastSeen` comes from the vessel details page and can differ from the time of its plotted position. The Worker can retain earlier positions when a collection is incomplete. Voyage identification is disabled.
+
+## Deployment and troubleshooting
+
+<details>
+<summary><strong>Production builds and fleet refreshes</strong></summary>
+
+A push to `main` starts two independent workflows.
+
+- [Publish production fleet](.github/workflows/production-fleet.yml) refreshes the data. It also runs on the schedule above and supports manual dispatch. Keep the production `workers.dev` endpoint enabled so uploads can run independently of the custom domain.
+- [Start Cloudflare production build](.github/workflows/production-build.yml) calls the `github-main` hook through `DCL_PRODUCTION_BUILD_HOOK`. A successful job confirms Cloudflare accepted the request. Check **dcl-fleet-prod → Builds** for the deployment result. Workers Builds runs `npm test` followed by `npx cf deploy --mode live` and inherits the production KV binding and secrets. Preview builds are disabled.
+
+If data is stale, compare the [feed timestamp](https://thinkery.tech/api/ships) with the latest [fleet run](https://github.com/jakebdb56/dclapp/actions/workflows/production-fleet.yml). Re-enable the schedule if disabled or run the workflow manually. Keep collection outside the Worker, where direct VesselFinder requests have timed out.
+
+</details>
+
+<details>
+<summary><strong>Worker bindings, staging and manual deployment</strong></summary>
+
+[Cloudflare configuration](cloudflare.config.ts) selects the Worker by mode. Give each environment a separate `FLEET` KV namespace and match its Worker `UPLOAD_TOKEN` to the corresponding GitHub secret.
+
+| Environment | Worker | GitHub upload secret |
+| --- | --- | --- |
+| [Production](https://thinkery.tech/api/ships) | `dcl-fleet-prod` | `DCL_PRODUCTION_UPLOAD_TOKEN` |
+| [Staging](https://dcl-tracker-staging.jakeeverettbrown.workers.dev/api/ships) | `dcl-tracker-staging` | `DCL_STAGING_UPLOAD_TOKEN` |
+
+The [staging workflow](.github/workflows/staging-fleet.yml) refreshes data on pushes to `codex/cloudflare-dev` or manual dispatch. Deploy staging code separately.
+
+The Worker requires a bearer token for `PUT /api/ships`. Uploads must include all configured ships, at least one valid position and a newer timestamp. The Worker returns `401` for failed authentication, `400` for an invalid fleet and `409` for a duplicate or older snapshot.
+
+Store `UPLOAD_TOKEN` and `CARTO_BASEMAPS_KEY` in ignored files, using `.dev.vars` for staging and `.dev.vars.live` for production. The Worker proxies CARTO tiles so the key stays server-side. Tile requests count toward Worker usage. Keep map attribution visible.
+
+For a manual production deployment, authenticate the Cloudflare CLI and verify the target and bindings in the dry run before running the final command.
 
 ```sh
 npm test
@@ -88,32 +119,13 @@ npx cf deploy --mode live --secrets-file .dev.vars.live --dry-run
 npx cf deploy --mode live --secrets-file .dev.vars.live
 ```
 
-## Rollback
+</details>
 
-Prefer rolling back to a verified Worker version in Cloudflare. For a full
-fallback while the original Vercel deployment and its domain assignments
-remain available, verify its HTTPS response first. Set the apex and www
-records back to DNS only with their original Vercel targets. Leave the
-Cloudflare nameservers in place. The legacy deployment has its own Redis
-cache and may need a manual refresh. Vercel Git builds and the hourly
-Redis schedule are disabled on this branch.
+<details>
+<summary><strong>Routing and rollback</strong></summary>
 
-## Checking data sources
+Keep both `thinkery.tech` and `www.thinkery.tech` proxied. The Worker redirects HTTP and www requests to the HTTPS apex and preserves ship links.
 
-Run `npm run check:collection` to make a single direct collection pass from
-the current machine without Redis or the production API. A nonzero exit
-indicates missing positions. Check report dates separately.
-The last-seen field comes from vessel details and may differ from the map fix time.
+Roll back to a verified Worker version in Cloudflare. If the original Vercel deployment and domain assignments are still available, verify its HTTPS response before using it as a fallback. Restore the original Vercel targets for the apex and www records and switch both to DNS only. Leave the Cloudflare nameservers in place. Vercel Git builds and the hourly Redis schedule are disabled, so the legacy Redis cache may need a manual refresh.
 
-On December 15, 2026, the local Worker returned eight positions while a
-Cloudflare preview timed out for every ship, including with 12-second
-map requests in groups of three. Collect outside the Worker.
-
-## Map styling
-
-Set `CARTO_BASEMAPS_KEY` in the ignored local `.dev.vars` and as a Worker
-secret. The tracker requests Voyager and Dark Matter tiles through the
-same-origin Worker route. Only the Worker sends the key to CARTO. Without
-a working binding, the tracker falls back to OpenStreetMap after two tile
-errors. Keep the map credits visible. Tile requests count toward Worker
-usage. Ports can be enabled under Layers.
+</details>
