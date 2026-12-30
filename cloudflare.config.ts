@@ -10,13 +10,15 @@ export default defineConfig(({ mode }) => ({
     workersDev: true,
     triggers: mode === "live" ? [
       triggers.fetch({ pattern: "thinkery.tech/*", zone: "thinkery.tech" }),
-      triggers.fetch({ pattern: "www.thinkery.tech/*", zone: "thinkery.tech" })
+      triggers.fetch({ pattern: "www.thinkery.tech/*", zone: "thinkery.tech" }),
+      triggers.scheduled({ schedule: "*/5 * * * *" })
     ] : [],
     env: {
       ASSETS: bindings.assets(),
       FLEET: bindings.kv(),
       UPLOAD_TOKEN: bindings.secret(),
-      CARTO_BASEMAPS_KEY: bindings.secret()
+      CARTO_BASEMAPS_KEY: bindings.secret(),
+      ...(mode === "live" ? { FLEET_WATCHDOG_TOKEN: bindings.secret() } : {})
     },
     assets: { runWorkerFirst: mode === "live" ? true : ["/api/*"] }
   }

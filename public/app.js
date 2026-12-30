@@ -1,4 +1,5 @@
 import { shoelaceReady } from "./shoelace-setup.js";
+import { isStaleFleet } from "./fleet-freshness.js";
 
 try {
   await shoelaceReady;
@@ -2266,8 +2267,9 @@ function syncShipRoute(ship, options = {}) {
 function render(data) {
   const { connection, ships, ports = [] } = data;
   const counts = countPlotStatuses(ships);
-  feedStatus.textContent = counts.live + counts.estimated + " of " + ships.length + " ships mapped";
-  feedUpdated.parentElement.hidden = connection.cacheStatus === "stale";
+  feedStatus.textContent = counts.live + counts.estimated + " of " + ships.length + " ships mapped" +
+    (isStaleFleet(connection) ? " · Stale data" : "");
+  feedUpdated.parentElement.hidden = false;
   feedUpdated.textContent = formatTime(connection.lastEventAt);
   renderFleet(ships);
   if (parksVisible) {
@@ -2421,7 +2423,8 @@ async function refreshSnapshot() {
   try {
     await loadSnapshot();
   } catch (error) {
-    feedStatus.textContent = "Refresh failed";
+    feedStatus.textContent = "Refresh failed" +
+      (isStaleFleet(currentSnapshot?.connection) ? " · Stale data" : "");
     shipList.innerHTML = `<sl-alert variant="danger" open>Unable to load fleet data. ${escapeHtml(error.message)}</sl-alert>`;
   } finally {
     scheduleNextRefresh();

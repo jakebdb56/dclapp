@@ -76,10 +76,10 @@ The [fleet API](https://thinkery.tech/api/ships) reports freshness in `connectio
 | Status | Meaning |
 | --- | --- |
 | `hit` | The fleet snapshot is at most 30 minutes old. Individual positions may be older. |
-| `stale` | The Worker serves the last snapshot and the map hides the fleet update time. |
+| `stale` | The Worker serves the last snapshot; the map labels stale data and keeps the snapshot time visible. |
 | `miss` | No snapshot is available. The API returns the ship list with empty positions and fallback ports. |
 
-Check `connection.lastEventAt` for the fleet update time. A ship’s `lastSeen` comes from the vessel details page and can differ from the time of its plotted position. The Worker can retain earlier positions when a collection is incomplete. Voyage identification is disabled.
+A browser-saved snapshot also becomes stale after 30 minutes, even if the original response said `hit`. Check `connection.lastEventAt` for the fleet update time. A ship’s `lastSeen` comes from the vessel details page and can differ from the time of its plotted position. The Worker can retain earlier positions when a collection is incomplete. Voyage identification is disabled.
 
 ## Deployment and troubleshooting
 
@@ -90,6 +90,12 @@ A push to `main` starts two independent workflows.
 
 - [Publish production fleet](.github/workflows/production-fleet.yml) refreshes the data. It also runs on the schedule above and supports manual dispatch. Keep the production `workers.dev` endpoint enabled so uploads can run independently of the custom domain.
 - [Start Cloudflare production build](.github/workflows/production-build.yml) calls the `github-main` hook through `DCL_PRODUCTION_BUILD_HOOK`. A successful job confirms Cloudflare accepted the request. Check **dcl-fleet-prod → Builds** for the deployment result. Workers Builds runs `npm test` followed by `npx cf deploy --mode live` and inherits the production KV binding and secrets. Preview builds are disabled.
+
+The production Worker also has a five-minute UTC Cron Trigger as a watchdog. Once the stored fleet is more than 20 minutes old (or absent), it checks the existing production workflow for queued, running, requested, waiting, or pending runs before requesting a dispatch on main. The original GitHub schedule stays enabled. An attempted dispatch is recorded in KV for a 15-minute cooldown, including ambiguous failures; subsequent ticks check the same snapshot key used by GET. KV cooldown is best effort because of eventual consistency; the existing GitHub concurrency group and timestamp rejection provide additional protection. Production collector runs perform an unauthenticated public readback, retrying for KV propagation, and fail if they cannot confirm a matching or newer fresh snapshot.
+
+**Setup before merging a change to the production Worker:** create a dedicated expiring fine-grained GitHub token scoped only to `jakebdb56/dclapp` with repository Actions read/write permission (no contents write). Install it as the encrypted Worker secret `FLEET_WATCHDOG_TOKEN` using the Cloudflare dashboard on `dcl-fleet-prod`; do not paste it into code, CI logs, or chat. Configure or disable the cron via the checked-in `cloudflare.config.ts`. Staging does not have a cron or dispatch credential. Missing credential disables the handler, and API lookup errors fail closed. The new secret must be present for the live build. The PR itself must not deploy.
+
+After an authorized deployment and up to 15 minutes of trigger propagation, check Cloudflare Cron Events and the public API timestamp, not just a green dispatch. Observe 24 hours (96 expected 15-minute intervals); aim for at least 99% of five-minute observations at most 30 minutes old, and investigate misses or unrecovered errors before relying on the watchdog. A deliberate simulated stale snapshot should use isolated KV and mocked GitHub requests, not overwrite production. Rollback: remove the scheduled trigger and secret binding in config, deploy the previously verified version, then revoke the dedicated GitHub token. Existing GitHub scheduled/manual publishing does not depend on the watchdog.
 
 If data is stale, compare the [feed timestamp](https://thinkery.tech/api/ships) with the latest [fleet run](https://github.com/jakebdb56/dclapp/actions/workflows/production-fleet.yml). Re-enable the schedule if disabled or run the workflow manually. Keep collection outside the Worker, where direct VesselFinder requests have timed out.
 
