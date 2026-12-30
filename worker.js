@@ -2,7 +2,7 @@ import { mapTile } from "./lib/map-tiles.js";
 import { DISNEY_SHIPS, mergeShipSnapshots } from "./lib/disney-cruise-data.js";
 import { snapshotForResponse } from "./lib/snapshot-service.js";
 
-const key = "fleet:latest";
+import { checkFleetFreshness, FLEET_KEY as key } from "./lib/fleet-watchdog.js";
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -37,6 +37,10 @@ async function upload(request, env) {
 }
 
 export default {
+  async scheduled(_controller, env) {
+    const result = await checkFleetFreshness(env);
+    console.log("Fleet watchdog", result.status, result.ageMs ?? null);
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.hostname === "www.thinkery.tech" ||

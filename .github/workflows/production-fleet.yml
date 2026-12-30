@@ -27,5 +27,6 @@ jobs:
       - name: Collect and upload the latest fleet
         env:
           FLEET_URL: https://dcl-fleet-prod.jakeeverettbrown.workers.dev/api/ships
+          FLEET_READBACK_URL: https://thinkery.tech/api/ships
           UPLOAD_TOKEN: ${{ secrets.DCL_PRODUCTION_UPLOAD_TOKEN }}
         run: node lib/publish-fleet.js
